@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>三人行协同台 · 一句话，三个 AI 同时帮你干完一件事</title>
+  <meta name="description" content="三人行协同台把 OpenCode、豆包工作、WorkBuddy 拉进同一张工作台：一句话需求，三位 AI 并行开工，最后由 OpenCode 免费整合成可直接使用的答复和文件。Windows 一键安装，免费开源。">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="三人行协同台 · 一句话，三个 AI 同时开工">
+  <meta property="og:description" content="Windows 一键安装 · 免费开源 · 本地运行。只装一个 AI 应用也能开工，三个都装体验完整并行。">
+  <meta property="og:image" content="./screenshot.png">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%231e1b4b'/%3E%3Ccircle cx='21' cy='34' r='7' fill='%23818cf8'/%3E%3Ccircle cx='32' cy='26' r='7' fill='%2360a5fa'/%3E%3Ccircle cx='43' cy='34' r='7' fill='%2334d399'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --ink: #17213a;
+      --ink-2: #34405c;
+      --muted: #68738c;
+      --line: #e4e8f1;
+      --surface: #ffffff;
+      --indigo: #4f46e5;
+      --blue: #2563eb;
+      --green: #0f9d6b;
+      --amber: #d97706;
+      --radius: 20px;
+      --shadow: 0 1px 2px rgba(23, 33, 58, .04), 0 18px 48px rgba(23, 33, 58, .08);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0; color: var(--ink); font-size: 15px; line-height: 1.7;
+      font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+      background:
+        radial-gradient(900px 460px at 10% -8%, rgba(199, 210, 254, .58) 0%, rgba(199, 210, 254, 0) 65%),
+        radial-gradient(760px 420px at 96% -4%, rgba(167, 243, 208, .42) 0%, rgba(167, 243, 208, 0) 62%),
+        #f6f8fc;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; }
+    img { max-width: 100%; display: block; }
+    .wrap { width: min(1120px, calc(100% - 40px)); margin: 0 auto; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 22px; border-radius: 12px;
+      text-decoration: none; font-weight: 650; font-size: 15px; line-height: 1.4; border: 1px solid transparent; transition: transform .16s, box-shadow .16s, background .16s;
+    }
+    .btn-primary {
+      color: #fff; background: linear-gradient(135deg, #4f46e5 0%, #4338ca 48%, #2563eb 100%);
+      box-shadow: 0 10px 24px rgba(79, 70, 229, .28);
+    }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 14px 30px rgba(79, 70, 229, .34); }
+    .btn-ghost { background: rgba(255, 255, 255, .86); border-color: var(--line); color: var(--ink-2); box-shadow: 0 1px 2px rgba(23, 33, 58, .04); }
+    .btn-ghost:hover { background: #fff; border-color: #cfd7e8; transform: translateY(-1px); }
+    .badge {
+      display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+      color: #3f4b68; background: rgba(255, 255, 255, .78); border: 1px solid var(--line);
+    }
+    .badge .dot { width: 7px; height: 7px; border-radius: 50%; background: #10b981; box-shadow: 0 0 0 3px rgba(16, 185, 129, .15); }
+
+    /* 导航 */
+    .nav {
+      position: sticky; top: 0; z-index: 20; background: rgba(247, 248, 252, .82); backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(228, 232, 241, .8);
+    }
+    .nav-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 62px; }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 700; font-size: 16px; letter-spacing: .3px; white-space: nowrap; }
+    .brand-mark {
+      width: 34px; height: 34px; border-radius: 11px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; gap: 3px;
+      background: linear-gradient(140deg, #1e1b4b 0%, #312e81 58%, #1d4ed8 130%); box-shadow: 0 5px 12px rgba(49, 46, 129, .25);
+    }
+    .brand-mark span { width: 6px; height: 6px; border-radius: 50%; display: block; }
+    .brand-mark span:nth-child(1) { background: #a5b4fc; transform: translateY(2px); }
+    .brand-mark span:nth-child(2) { background: #7dd3fc; transform: translateY(-2px); }
+    .brand-mark span:nth-child(3) { background: #6ee7b7; transform: translateY(2px); }
+    .nav-links { display: flex; align-items: center; gap: 22px; font-size: 13.5px; color: #56617a; }
+    .nav-links a { text-decoration: none; }
+    .nav-links a:hover { color: var(--indigo); }
+    .nav-cta { padding: 7px 14px; border-radius: 9px; background: var(--ink); color: #fff !important; font-weight: 600; font-size: 13px; }
+
+    /* Hero */
+    .hero { padding: 58px 0 30px; }
+    .hero-grid { display: grid; grid-template-columns: 1.02fr .98fr; align-items: center; gap: 46px; }
+    .hero h1 { margin: 16px 0 14px; font-size: clamp(28px, 3vw, 42px); line-height: 1.22; letter-spacing: -1px; font-weight: 800; }
+    .hero h1 em { font-style: normal; background: linear-gradient(100deg, #4f46e5, #2563eb 55%, #0f9d6b); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .hero .lead { margin: 0; color: #4d5873; font-size: 16.5px; line-height: 1.8; max-width: 540px; }
+    .hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 11px; margin-top: 24px; }
+    .hero-meta { margin: 10px 0 0; font-size: 12.5px; color: #7c879e; }
+    .hero-extra { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 14px; font-size: 12.5px; color: #7a859c; }
+    .hero-extra a { color: #4f5d7a; text-decoration: underline; text-decoration-color: #c8d0e0; text-underline-offset: 3px; }
+    .hero-extra a:hover { color: var(--indigo); }
+    .hero-note { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 8px; background: rgba(255, 255, 255, .72); border: 1px solid var(--line); font-size: 12px; color: #56617a; }
+
+    .shot-wrap { position: relative; }
+    .shot-wrap::before { content: ""; position: absolute; inset: 12% 8% -6% 8%; background: linear-gradient(135deg, rgba(99, 102, 241, .34), rgba(16, 185, 129, .24)); filter: blur(46px); border-radius: 40px; z-index: 0; }
+    .window {
+      position: relative; z-index: 1; border-radius: 16px; overflow: hidden; background: #fff; border: 1px solid rgba(226, 231, 242, .95);
+      box-shadow: 0 26px 70px rgba(30, 41, 90, .16), 0 2px 6px rgba(30, 41, 90, .06);
+    }
+    .window-bar { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 13px; background: #f8f9fc; border-bottom: 1px solid #edf0f6; }
+    .window-dots { display: flex; gap: 5px; }
+    .window-dots i { width: 8px; height: 8px; border-radius: 50%; background: #d8deea; display: block; }
+    .window-dots i:nth-child(1) { background: #f5a3a3; }
+    .window-dots i:nth-child(2) { background: #f5d08a; }
+    .window-dots i:nth-child(3) { background: #9ddcb8; }
+    .window-url { flex: 1; text-align: center; font-size: 11px; color: #7f8aa1; background: #eef1f7; border-radius: 6px; padding: 2px 10px; max-width: 240px; margin: 0 auto; }
+    .window-shot { aspect-ratio: 1460 / 1180; overflow: hidden; background: #f4f6fb; }
+    .window-shot img { width: 100%; height: 100%; object-fit: cover; object-position: top center; }
+
+    /* 信任条 */
+    .trust { padding: 18px 0 6px; }
+    .trust-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .trust-item { display: flex; align-items: center; gap: 9px; padding: 11px 13px; border-radius: 12px; background: rgba(255, 255, 255, .7); border: 1px solid var(--line); font-size: 12.5px; color: #4b5670; font-weight: 500; }
+    .trust-item svg { flex-shrink: 0; color: var(--indigo); }
+
+    /* 通用 section */
+    section.block { padding: 62px 0 0; }
+    .sec-head { max-width: 680px; margin-bottom: 26px; }
+    .kicker { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 700; letter-spacing: .7px; color: var(--indigo); text-transform: uppercase; }
+    .sec-head h2 { margin: 8px 0 8px; font-size: clamp(25px, 3vw, 34px); line-height: 1.3; letter-spacing: -.4px; font-weight: 800; }
+    .sec-head p { margin: 0; color: var(--muted); font-size: 15px; }
+
+    /* 成员卡 */
+    .members { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .member { position: relative; overflow: hidden; padding: 22px 20px 20px; border-radius: 18px; background: rgba(255, 255, 255, .92); border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(23, 33, 58, .03); }
+    .member::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--accent); }
+    .member-top { display: flex; align-items: center; gap: 11px; margin-bottom: 10px; }
+    .member-avatar { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-weight: 800; font-size: 13px; color: var(--accent); background: var(--soft); border: 1px solid color-mix(in srgb, var(--accent) 16%, #fff); flex-shrink: 0; }
+    .member-avatar.mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 11px; letter-spacing: -.3px; }
+    .member h3 { margin: 0; font-size: 17px; line-height: 1.4; }
+    .member .role { margin: 1px 0 0; color: var(--muted); font-size: 12.5px; }
+    .member p { margin: 8px 0 14px; color: #505c76; font-size: 13.5px; line-height: 1.75; }
+    .price-tag { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 7px; font-size: 12px; font-weight: 600; }
+    .price-tag.free { background: #eaf8f2; color: #0b7a54; }
+    .price-tag.paid { background: #fff3e6; color: #b45309; }
+
+    /* 新对话提示 + 步骤 */
+    .callout {
+      display: flex; align-items: flex-start; gap: 14px; padding: 18px 20px; border-radius: 16px;
+      background: linear-gradient(135deg, #eef2ff 0%, #ffffff 55%, #ecfdf5 100%); border: 1px solid #dfe7f6;
+    }
+    .callout-icon { width: 38px; height: 38px; border-radius: 11px; background: #fff; border: 1px solid #e0e7f6; display: grid; place-items: center; flex-shrink: 0; color: var(--indigo); }
+    .callout h3 { margin: 0 0 3px; font-size: 16px; }
+    .callout p { margin: 0; color: #58647e; font-size: 13.5px; line-height: 1.75; }
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 16px; }
+    .step { padding: 20px; border-radius: 16px; background: rgba(255, 255, 255, .82); border: 1px solid var(--line); }
+    .step-num { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: #eef2ff; color: #4338ca; font-weight: 800; font-size: 13px; margin-bottom: 10px; }
+    .step h3 { margin: 0 0 5px; font-size: 15.5px; }
+    .step p { margin: 0; color: #5b6780; font-size: 13.2px; line-height: 1.75; }
+    .step code, .callout code, .faq code, .cost-note code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; background: #eef2f8; color: #33415c; padding: 1px 5px; border-radius: 5px; }
+
+    /* 费用 */
+    .cost-card { border-radius: 18px; background: rgba(255, 255, 255, .92); border: 1px solid var(--line); overflow: hidden; }
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 680px; font-size: 13.5px; }
+    th, td { padding: 13px 16px; text-align: left; border-bottom: 1px solid #eef1f7; vertical-align: top; line-height: 1.65; }
+    th { background: #f8f9fd; color: #58647e; font-size: 12px; font-weight: 700; white-space: nowrap; }
+    td:first-child { font-weight: 700; white-space: nowrap; }
+    tr:last-child td { border-bottom: 0; }
+    .cost-note { display: flex; align-items: flex-start; gap: 9px; margin-top: 12px; padding: 12px 15px; border-radius: 12px; background: #fffaf2; border: 1px solid #f6e2c2; color: #76582b; font-size: 12.5px; line-height: 1.75; }
+    .cost-note svg { flex-shrink: 0; margin-top: 3px; color: #d97706; }
+
+    /* FAQ */
+    .faq { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; align-items: start; }
+    .faq details { border-radius: 14px; background: rgba(255, 255, 255, .86); border: 1px solid var(--line); padding: 0 16px; }
+    .faq summary { list-style: none; cursor: pointer; padding: 14px 0; font-weight: 650; font-size: 14px; color: #2d3854; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .faq summary::-webkit-details-marker { display: none; }
+    .faq summary::after { content: "+"; font-size: 18px; font-weight: 400; color: #8a95ab; line-height: 1; flex-shrink: 0; }
+    .faq details[open] summary::after { content: "−"; }
+    .faq details p { margin: 0 0 14px; color: #5d6982; font-size: 13.2px; line-height: 1.78; }
+    .faq details p + p { margin-top: -6px; }
+
+    /* 支持 */
+    .support { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .support-card { padding: 20px; border-radius: 16px; background: rgba(255, 255, 255, .9); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 7px; }
+    .support-card .ic { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: #eef2ff; color: var(--indigo); margin-bottom: 3px; }
+    .support-card h3 { margin: 0; font-size: 15.5px; }
+    .support-card p { margin: 0 0 6px; color: #5d6982; font-size: 13px; line-height: 1.72; flex: 1; }
+    .support-card a.link { font-size: 13px; font-weight: 600; color: var(--indigo); text-decoration: none; }
+    .support-card a.link:hover { text-decoration: underline; }
+
+    /* 底部 */
+    footer { margin-top: 58px; border-top: 1px solid var(--line); background: rgba(255, 255, 255, .55); }
+    .foot-inner { padding: 26px 0 34px; color: #7d889f; font-size: 12.5px; line-height: 1.8; }
+    .foot-inner strong { color: #4d5972; }
+    .foot-links { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-bottom: 10px; }
+    .foot-links a { color: #56627c; text-decoration: none; }
+    .foot-links a:hover { color: var(--indigo); }
+
+    @media (max-width: 960px) {
+      .hero { padding-top: 36px; }
+      .hero-grid { grid-template-columns: 1fr; gap: 30px; }
+      .hero .lead { max-width: none; }
+      .trust-grid { grid-template-columns: repeat(2, 1fr); }
+      .members, .steps, .support { grid-template-columns: 1fr; }
+      .faq { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 720px) {
+      .wrap { width: min(100% - 28px, 1120px); }
+      .nav-links a:not(.nav-cta) { display: none; }
+      .hero h1 { font-size: 28px; }
+      .hero .lead { font-size: 15px; }
+      .btn { width: 100%; }
+      .hero-actions { align-items: stretch; }
+      .hero-actions .btn { width: 100%; }
+      .trust-grid { grid-template-columns: 1fr; }
+      section.block { padding-top: 46px; }
+      .window-shot { aspect-ratio: 1460 / 1260; }
+      .callout { padding: 16px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition-duration: .001ms !important; }
+    }
+  </style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#top">
+      <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span>三人行协同台</span>
+    </a>
+    <div class="nav-links">
+      <a href="#members">成员分工</a>
+      <a href="#start">三步开始</a>
+      <a href="#cost">费用透明</a>
+      <a href="#faq">常见问题</a>
+      <a class="nav-cta" href="https://github.com/maoshaoxing/sanrenxing-hub/releases/download/v1.1.0/sanrenxing-hub-v1.1.0-win64-setup.exe">下载安装</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="badge"><span class="dot"></span> Windows 10 / 11 · 本地运行 · MIT 开源</span>
+      <h1>一句话，<br><em>三个 AI</em> 同时帮你干完一件事</h1>
+      <p class="lead">三人行协同台把 <b>OpenCode</b>、<b>豆包工作</b>、<b>WorkBuddy</b> 拉进同一张工作台：你只说一句需求，它们按分工并行开工，最后合成一份能直接采用的答复和可下载文件。</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="https://github.com/maoshaoxing/sanrenxing-hub/releases/download/v1.1.0/sanrenxing-hub-v1.1.0-win64-setup.exe">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M4 20h16"></path></svg>
+          下载 Windows 一键安装版
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/maoshaoxing/sanrenxing-hub" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2.17c-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.72.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.02 1.76 2.69 1.25 3.35.95.1-.74.4-1.25.72-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.7 5.39-5.26 5.68.41.35.77 1.05.77 2.12v3.15c0 .31.21.68.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+          去 GitHub 看看
+        </a>
+      </div>
+      <p class="hero-meta">v1.1.0 · Windows x64 · 约 30 MB · 已内置 Node.js，无需另装环境</p>
+      <div class="hero-extra">
+        <a href="https://github.com/maoshaoxing/sanrenxing-hub/releases/download/v1.1.0/sanrenxing-hub-v1.1.0-win64.zip">下载便携版 ZIP</a>
+        <a href="https://github.com/maoshaoxing/sanrenxing-hub/releases/latest" target="_blank" rel="noopener">查看所有版本</a>
+        <a href="https://github.com/maoshaoxing/sanrenxing-hub#readme" target="_blank" rel="noopener">阅读完整说明</a>
+      </div>
+      <div class="hero-note">
+        <span class="chip">✓ 取消勾选即不调用、不扣费</span>
+        <span class="chip">✓ 只监听本机 127.0.0.1</span>
+        <span class="chip">✓ 只装一个 AI 应用也能用</span>
+      </div>
+      <p class="hero-meta" style="margin-top:14px">安装包未做商业代码签名，Windows 可能提示「未知发布者」；如出现 SmartScreen 提示，请选择「更多信息 → 仍要运行」。确认文件来自本仓库 Releases 即可。</p>
+    </div>
+    <div class="shot-wrap">
+      <div class="window">
+        <div class="window-bar" aria-hidden="true">
+          <span class="window-dots"><i></i><i></i><i></i></span>
+          <span class="window-url">127.0.0.1 · 本地运行</span>
+          <span style="width:38px"></span>
+        </div>
+        <div class="window-shot">
+          <img src="./screenshot.png" alt="三人行协同台界面截图：一句话需求、三张成员结果卡片与 OpenCode 最终整合" width="1460" height="1376">
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="trust">
+  <div class="wrap trust-grid">
+    <div class="trust-item"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 7v5c0 5 3.4 8 8 9 4.6-1 8-4 8-9V7l-8-4Z"></path><path d="m9 12 2 2 4-4"></path></svg>本地运行，不上传数据</div>
+    <div class="trust-item"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M5 8h14M5 16h14"></path></svg>已内置 Node.js，双击即装</div>
+    <div class="trust-item"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"></path><path d="M8 10h8M8 14h5"></path></svg>三个应用真实执行，不模拟不伪造</div>
+    <div class="trust-item"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>额度透明，可随时取消任一成员</div>
+  </div>
+</div>
+
+<section class="block" id="members">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="kicker">三位成员，各展所长</span>
+      <h2>不是三个聊天框，是三种不同的工作能力</h2>
+      <p>同一句需求按角色拆给三个真实应用并行处理；每个成员做什么、花不花钱，都写在明面上。</p>
+    </div>
+    <div class="members">
+      <article class="member" style="--accent:#4f46e5;--soft:#eef2ff">
+        <div class="member-top">
+          <div class="member-avatar mono">&lt;/&gt;</div>
+          <div><h3>OpenCode</h3><p class="role">总控 · 规划 · 技术方案</p></div>
+        </div>
+        <p>负责拆解需求、给出可执行的步骤与技术建议，并在最后把其他成员的结果汇总成一份结构清晰的最终答复。</p>
+        <span class="price-tag free">免费模型 · 实测费用 $0</span>
+      </article>
+      <article class="member" style="--accent:#1677ff;--soft:#e8f3ff">
+        <div class="member-top">
+          <div class="member-avatar">豆</div>
+          <div><h3>豆包工作</h3><p class="role">调研 · 资料 · 内容初稿</p></div>
+        </div>
+        <p>通过官方桌面客户端整理资料、补充事实与要点，产出内容初稿或调研素材。每次勾选派发都会真实调用一次。</p>
+        <span class="price-tag paid">每次派发消耗少量 AI 额度</span>
+      </article>
+      <article class="member" style="--accent:#0f9d6b;--soft:#e7f8f1">
+        <div class="member-top">
+          <div class="member-avatar">WB</div>
+          <div><h3>WorkBuddy</h3><p class="role">办公交付 · 文件执行</p></div>
+        </div>
+        <p>把需求落成真实文件：文档、清单、表格、PPT 大纲等，保存到本机 WorkBuddy 任务目录，在卡片里可直接打开或定位。</p>
+        <span class="price-tag free">默认免费模型 hy4flash-free</span>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="start">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="kicker">三步开始用</span>
+      <h2>下载、安装、说一句话</h2>
+      <p>不用配环境，不用改代码。下面这些步骤加起来通常不超过两分钟。</p>
+    </div>
+    <div class="steps">
+      <article class="step">
+        <div class="step-num">1</div>
+        <h3>双击安装包</h3>
+        <p>下载 <b>sanrenxing-hub-v1.1.0-win64-setup.exe</b> 并双击安装。默认装到当前用户目录，不需要管理员权限，也不需要另装 Node.js；桌面上会出现「三人行协同台」。</p>
+      </article>
+      <article class="step">
+        <div class="step-num">2</div>
+        <h3>打开你已有的 AI 应用</h3>
+        <p>协同台会自动识别已安装的 OpenCode、豆包工作和 WorkBuddy，并只勾选可用的成员。<b>不必三个全装</b>：至少一个可用就能开工；缺哪个，页面会给出官方下载入口，装好后点「重新检测」即可。</p>
+      </article>
+      <article class="step">
+        <div class="step-num">3</div>
+        <h3>说一句话，等结果</h3>
+        <p>在输入框写清人数、预算、时间或交付格式，按 <b>Enter</b> 开工。成员完成后点「让 OpenCode 整合结果」，可一键复制最终答复，或直接打开成员产出的真实文件。</p>
+      </article>
+    </div>
+
+    <div class="callout" style="margin-top:16px">
+      <div class="callout-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></div>
+      <div>
+        <h3>「新对话」在哪里？</h3>
+        <p>界面右上角有一个 <b>「新对话」</b> 按钮：点一下清空当前结果区、回到空白状态，不会删除 WorkBuddy 已生成的文件。其实每次在输入框写下新需求并派发，本身就是一轮全新的任务。想看工具调用、阶段计时和费用明细，点结果区右上角的 <b>「执行细节」</b> 即可。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="cost">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="kicker">费用透明</span>
+      <h2>先看明白花不花钱，再决定怎么用</h2>
+      <p>协同台不绕过任何官方计费；只调度你本机已经登录的官方应用。取消勾选某个成员，它就完全不会被调用。</p>
+    </div>
+    <div class="cost-card">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>成员</th><th>分工</th><th>真实执行方式</th><th>费用 / 额度</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>OpenCode</td>
+              <td>总控规划、技术方案、最终整合</td>
+              <td>调用 OpenCode 桌面版自带 CLI，使用免费模型</td>
+              <td><span class="price-tag free">免费 · 实测 $0</span></td>
+            </tr>
+            <tr>
+              <td>豆包工作</td>
+              <td>资料调研、内容初稿</td>
+              <td>驱动本机已登录的豆包工作桌面客户端，新建任务、输入并抓取真实回复</td>
+              <td><span class="price-tag paid">每次派发消耗少量 AI 额度</span></td>
+            </tr>
+            <tr>
+              <td>WorkBuddy</td>
+              <td>办公交付、生成真实文件</td>
+              <td>通过本地网关执行任务；正式任务开始前切到免费模型 <code>hy4flash-free</code>，并从界面收集新建或修改的文件</td>
+              <td><span class="price-tag free">默认免费模型 · 不扣积分</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="cost-note">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"></circle><path d="M12 11v5.5"></path><path d="M12 7.6v.2"></path></svg>
+      <div>豆包工作没有绕过额度或刷取的做法：额度不足、未登录或限流时，错误会直接显示在对应卡片上。若 WorkBuddy 当时没有活跃任务，协同台可能先在界面发一条极短的种子消息（「开始工作」）来新建任务，这条消息发生在切换免费模型之前，可能按 WorkBuddy 当时的默认模型计费。最终额度与积分以各官方账户账单为准。</div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="faq">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="kicker">常见问题</span>
+      <h2>下载前你可能想知道的几件事</h2>
+    </div>
+    <div class="faq">
+      <details open>
+        <summary>必须同时安装三个 AI 应用吗？</summary>
+        <p>不用。至少安装并登录其中一个就能开工：只装 OpenCode 可以做规划与整合；只装 WorkBuddy 可以产出办公文件；只装豆包工作可以做调研初稿（整合功能需要 OpenCode）。三个都装则体验完整三人并行。协同台会自动识别未安装的应用并取消勾选，不会空调用。</p>
+      </details>
+      <details>
+        <summary>为什么打开时提示某个应用「需重启」？</summary>
+        <p>如果豆包工作或 WorkBuddy 已经手动打开，但没有带上协同台需要的本地调试参数，就会出现这个提示。请从系统托盘完全退出该应用，然后点击右上角状态里的「重新检测」，或直接重新派发，协同台会自动带参数启动它。</p>
+      </details>
+      <details>
+        <summary>支持 macOS 或 Linux 吗？</summary>
+        <p>目前仅支持 Windows 10 / 11（x64）。协同台依赖 Windows 桌面客户端、本地调试端口和资源管理器定位等功能，其他系统暂未适配。</p>
+      </details>
+      <details>
+        <summary>安装时提示「未知发布者」或 SmartScreen 拦截？</summary>
+        <p>项目是个人开源作品，安装包没有购买商业代码签名证书。确认你是从本页或 GitHub Releases 下载的文件后，可在 Windows 提示中选择「更多信息 → 仍要运行」。源码完全公开，也可以在本地自行运行 <code>npm run installer</code> 构建。</p>
+      </details>
+      <details>
+        <summary>我的数据会被上传吗？</summary>
+        <p>协同台服务只监听本机 <code>127.0.0.1</code>，没有账号系统，也没有遥测统计；不会读取或上传你的 Cookie、密钥或聊天记录。它只负责驱动你本机已登录的官方应用，数据与云端交互由这些官方应用按各自规则完成。</p>
+      </details>
+      <details>
+        <summary>怎么更新或卸载？</summary>
+        <p>更新：下载新版安装包直接覆盖安装即可。卸载：打开 Windows「设置 → 应用 → 已安装的应用」，找到「三人行协同台」选择卸载；本地结果与配置保存在 <code>%LOCALAPPDATA%\\sanrenxing-hub</code>，如不再需要可在关闭协同台后手动删除。</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="support">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="kicker">支持这个项目</span>
+      <h2>觉得有用？帮它走得更远</h2>
+      <p>项目以 MIT 协议开源，持续维护和适配新版本需要时间。你的 Star、反馈和分享，都是最实在的支持。</p>
+    </div>
+    <div class="support">
+      <article class="support-card">
+        <div class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="m12 2.6 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3-5.8 3 1.1-6.5L2.6 9.4l6.5-.9L12 2.6Z"/></svg></div>
+        <h3>给项目点个 Star</h3>
+        <p>让更多人看到这个本地多 AI 协同工具，也方便你后续收到新版本更新。</p>
+        <a class="link" href="https://github.com/maoshaoxing/sanrenxing-hub" target="_blank" rel="noopener">前往 GitHub 仓库 →</a>
+      </article>
+      <article class="support-card">
+        <div class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8Z"></path><path d="M8 11h8M8 15h5"></path></svg></div>
+        <h3>反馈问题与建议</h3>
+        <p>遇到应用改版导致按钮找不到、想接入新应用，或对界面有改进建议，欢迎在 Issues 里告诉我。</p>
+        <a class="link" href="https://github.com/maoshaoxing/sanrenxing-hub/issues" target="_blank" rel="noopener">提交 Issue / 查看已知问题 →</a>
+      </article>
+      <!-- 维护者：拿到爱发电 / 赞赏码 / 公开联系邮箱后，可把下方链接替换为赞助入口 -->
+      <article class="support-card">
+        <div class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7.5-4.6-9.2-9.2A5.3 5.3 0 0 1 12 6.3a5.3 5.3 0 0 1 9.2 5.5C19.5 16.4 12 21 12 21Z"></path></svg></div>
+        <h3>赞助与广告合作</h3>
+        <p>如果这个项目帮到了你，欢迎赞助作者；也欢迎相关工具洽谈合规的赞助推荐位或定制接入合作。</p>
+        <a class="link" href="https://github.com/maoshaoxing" target="_blank" rel="noopener">通过 GitHub 联系作者 →</a>
+      </article>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap foot-inner">
+    <div class="foot-links">
+      <a href="https://github.com/maoshaoxing/sanrenxing-hub" target="_blank" rel="noopener">GitHub 仓库</a>
+      <a href="https://github.com/maoshaoxing/sanrenxing-hub/releases/latest" target="_blank" rel="noopener">下载最新版本</a>
+      <a href="https://github.com/maoshaoxing/sanrenxing-hub#readme" target="_blank" rel="noopener">完整文档 / 费用说明</a>
+      <a href="https://github.com/maoshaoxing/sanrenxing-hub/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
+    </div>
+    <div><strong>免责声明：</strong>三人行协同台是第三方本地效率工具，与 OpenCode、豆包工作（字节跳动）、WorkBuddy（腾讯）的官方无关联、未获其背书。各应用的额度、积分与账号规则由其官方决定，请合理使用，不要用于绕过计费或滥用服务。界面截图基于真实运行结果整理，个人路径已脱敏；实际输出以本机应用为准。</div>
+  </div>
+</footer>
+
+</body>
+</html>

@@ -1,6 +1,6 @@
 {
   "name": "sanrenxing-hub",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "三人行协同台：一句话需求，同时派给本机 OpenCode、豆包工作、WorkBuddy 三个真实 AI 应用并行开工。",
   "private": true,
   "os": [
@@ -18,7 +18,8 @@
     "check": "node scripts/check.cjs",
     "selftest": "node scripts/selftest.cjs",
     "test": "node scripts/check.cjs && node scripts/selftest.cjs",
-    "pack": "node scripts/pack.cjs"
+    "pack": "node scripts/pack.cjs",
+    "installer": "node scripts/build-installer.cjs"
   },
   "license": "MIT"
 }

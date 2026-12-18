@@ -14,8 +14,9 @@ function main() {
   const root = config.hubDir;
   const startVbs = path.join(root, 'start.vbs');
   if (!fs.existsSync(startVbs)) throw new Error('未找到 start.vbs：' + startVbs);
-  const edge = (config.edge && fs.existsSync(config.edge)) ? config.edge + ',0' : '';
-  installShortcuts({ root, startVbs, icon: edge });
+  const iconFile = path.join(root, 'assets', 'app.ico');
+  const icon = fs.existsSync(iconFile) ? iconFile : ((config.edge && fs.existsSync(config.edge)) ? config.edge + ',0' : '');
+  installShortcuts({ root, startVbs, icon });
 
   console.log(`\n${config.APP_NAME} v${config.VERSION} 安装完成`);
   console.log('  - 已在桌面创建快捷方式：三人行协同台');
@@ -24,7 +25,7 @@ function main() {
   console.log(`  - 运行环境：Node ${process.versions.node}`);
   console.log(`  - 浏览器：${config.edge || '未找到 Edge / Chrome（将回退到系统默认浏览器）'}`);
   console.log('  - 数据目录：' + config.dataDir);
-  console.log('\n使用前请确认已安装并登录：OpenCode 桌面版、豆包工作、WorkBuddy。');
+  console.log('\n使用前请确认本机至少安装并登录以下应用之一（三个都装体验完整）：OpenCode 桌面版、豆包工作、WorkBuddy。');
   console.log('双击桌面「三人行协同台」即可开工；停止后台服务请双击 stop.cmd。');
   console.log('运行诊断：npm run doctor（或 node scripts/doctor.cjs）\n');
 }

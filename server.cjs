@@ -378,7 +378,7 @@ async function handle(req, res) {
   }
 
   if (p === '/api/apps' && req.method === 'GET') {
-    return json(res, 200, { ok: true, apps: await getAppsStatus() });
+    return json(res, 200, { ok: true, apps: await getAppsStatus(u.searchParams.get('force') === '1') });
   }
 
   if (p === '/api/events' && req.method === 'GET') {
@@ -414,6 +414,21 @@ async function handle(req, res) {
     scheduleBroadcast(true);
     for (const id of AGENT_ORDER) if (enabled[id]) startAgent(run, id, text);
     return json(res, 200, { ok: true, runId: run.id });
+  }
+
+  if (p === '/api/new' && req.method === 'POST') {
+    let body;
+    try { body = await readBody(req); } catch { body = {}; }
+    if (!currentRun) return json(res, 200, { ok: true });
+    if (body.runId && body.runId !== currentRun.id) return json(res, 409, { ok: false, error: '结果已更新，请重试' });
+    if (currentRun.status === 'running' || (currentRun.synthesis && currentRun.synthesis.status === 'running')) {
+      return json(res, 409, { ok: false, error: '当前一轮还在进行中，请完成后再开启新对话' });
+    }
+    log('new conversation', currentRun.id);
+    currentRun = null;
+    try { fs.rmSync(LAST_RUN_FILE, { force: true }); } catch (e) { log('clear last-run error', errMsg(e)); }
+    scheduleBroadcast(true);
+    return json(res, 200, { ok: true });
   }
 
   if (p === '/api/synthesize' && req.method === 'POST') {

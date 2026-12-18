@@ -9,7 +9,7 @@ const zlib = require('zlib');
 
 const root = path.resolve(__dirname, '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-const version = pkg.version || '1.0.0';
+const version = pkg.version || '1.1.0';
 const folderName = `sanrenxing-hub-v${version}-win64`;
 const distDir = path.join(root, 'dist');
 const staging = path.join(distDir, folderName);
@@ -146,7 +146,7 @@ function main() {
     'start.vbs', 'stop.cmd', 'install.cmd', 'uninstall.cmd',
   ];
   for (const f of files) copy(f);
-  for (const d of ['lib', 'scripts', 'docs']) {
+  for (const d of ['lib', 'scripts', 'docs', 'assets']) {
     if (fs.existsSync(path.join(root, d))) copy(d);
   }
 
@@ -161,7 +161,7 @@ function main() {
     '',
     '1. 把整个文件夹解压到任意目录（不要在压缩包里直接运行）。',
     '2. 双击 install.cmd 创建桌面与开始菜单快捷方式；也可以直接双击 start.vbs 启动。',
-    '3. 首次使用前，请确保本机已安装并登录：OpenCode 桌面版、豆包工作、WorkBuddy，以及 Microsoft Edge。',
+    '3. 使用前请确认本机至少安装并登录以下应用之一（三个都装体验完整）：OpenCode 桌面版、豆包工作、WorkBuddy；推荐同时安装 Microsoft Edge。',
     '4. 停止后台服务：双击 stop.cmd；移除快捷方式：双击 uninstall.cmd。',
     '5. 详细说明、费用说明与常见问题见 README.md；界面预览见 docs\\screenshot.png。',
     '',

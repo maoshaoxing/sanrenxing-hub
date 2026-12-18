@@ -1,4 +1,4 @@
-name: Build Windows portable package
+name: Build Windows package & installer
 
 on:
   push:
@@ -16,27 +16,80 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: 检查与隔离自检
+      - name: Check and self-test
         run: |
           node scripts/check.cjs
           node scripts/selftest.cjs
-      - name: 打包便携版（内置 node.exe）
+      - name: Build portable zip
         run: node scripts/pack.cjs
-      - name: 上传构建产物
+      - name: Install Inno Setup 6.7.3
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $url = 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe'
+          $out = Join-Path $env:RUNNER_TEMP 'innosetup-6.7.3.exe'
+          Invoke-WebRequest -Uri $url -OutFile $out -UseBasicParsing
+          $hash = (Get-FileHash -Path $out -Algorithm SHA256).Hash
+          if ($hash -ne '9C73C3BAE7ED48D44112A0F48E66742C00090BDB5BEF71D9D3C056C66E97B732') {
+            throw "Inno Setup hash mismatch: $hash"
+          }
+          $p = Start-Process -FilePath $out -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/CURRENTUSER' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Inno Setup install failed: $($p.ExitCode)" }
+      - name: Build one-click installer
+        run: node scripts/build-installer.cjs --skip-pack
+      - name: Verify artifacts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $zip = "dist/sanrenxing-hub-v$version-win64.zip"
+          $exe = "dist/sanrenxing-hub-v$version-win64-setup.exe"
+          foreach ($f in @($zip, $exe)) {
+            if (-not (Test-Path $f)) { throw "Missing artifact: $f" }
+            $i = Get-Item $f
+            Write-Host "$($i.Name) $($i.Length) bytes"
+            Get-FileHash $f -Algorithm SHA256 | Format-List
+          }
+      - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
         with:
           name: sanrenxing-hub-win64
-          path: dist/*.zip
+          path: |
+            dist/*.zip
+            dist/*-setup.exe
           if-no-files-found: error
-      - name: 发布 GitHub Release
+      - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $zip = Get-ChildItem -Path dist -Filter '*.zip' | Select-Object -First 1
-          if (-not $zip) { throw '未找到 dist 下的 zip 包' }
           $tag = "${{ github.ref_name }}"
-          $notes = "Windows 便携版（已内置 Node.js 运行时，无需另装 Node）。下载 zip 后解压到任意目录，双击 install.cmd 创建快捷方式，再双击桌面「三人行协同台」即可。使用前请确认本机已安装并登录 OpenCode 桌面版、豆包工作、WorkBuddy，并阅读仓库 README 中的费用说明与已知限制。"
-          gh release create $tag $zip.FullName --title "三人行协同台 $tag" --notes $notes
+          $zip = Get-ChildItem -Path dist -Filter '*.zip' | Select-Object -First 1
+          $exe = Get-ChildItem -Path dist -Filter '*-setup.exe' | Select-Object -First 1
+          if (-not $zip -or -not $exe) { throw 'Missing zip or installer in dist' }
+          $notes = @"
+          ## 三人行协同台 $tag · Windows 一键安装版
+
+          ### 推荐下载
+          - **一键安装包**：``$($exe.Name)``（双击安装，默认装到当前用户目录，无需管理员权限、无需另装 Node.js）
+          - **便携版 ZIP**：``$($zip.Name)``（解压后双击 ``install.cmd``，适合喜欢免安装的用户）
+
+          ### 这次更新（v1.1.0）
+          - 页面更清爽：默认收起工具调用、阶段计时与费用明细，右上角「执行细节」可随时展开。
+          - 新对话入口：右上角新增「新对话」按钮，一键清空当前结果区；每次输入新需求派发本身就是全新一轮。
+          - 降低门槛：只装一个 AI 应用也能开工；自动识别未安装的应用、给出官方下载链接，并自动只勾选可用成员。
+          - 一键安装包：不再需要先解压再跑脚本；安装后自动创建桌面与开始菜单快捷方式。
+          - 新增项目落地页（含下载、费用说明、常见问题）。
+
+          ### 费用与隐私提醒
+          - 豆包工作每次勾选派发都会真实调用并消耗少量 AI 额度；取消勾选即不调用、不扣费。
+          - WorkBuddy 正式任务默认切到免费模型 ``hy4flash-free``；冷启动种子消息可能按 WorkBuddy 当时的默认模型计费。
+          - OpenCode 使用免费模型，实测费用为 0 美元。
+          - 本软件只监听本机 127.0.0.1，不上传数据；属于第三方工具，与 OpenCode、字节跳动、腾讯无官方关联。
+
+          > 安装包未做商业代码签名，Windows 可能提示「未知发布者」。如遇 SmartScreen 提示，请确认文件来自本仓库 Releases。
+          "@
+          Set-Content -Path release-notes.md -Value $notes -Encoding utf8
+          gh release create $tag $exe.FullName $zip.FullName --title "三人行协同台 $tag" --notes-file release-notes.md --latest

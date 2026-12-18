@@ -93,7 +93,8 @@ async function main() {
     assert(rt.port === port && rt.pid === child.pid, 'runtime.json 写入临时数据目录');
 
     const index = await req(port, 'GET', '/');
-    assert(index.status === 200 && index.text.includes('三人行协同台'), '首页可访问且包含标题');
+    assert(index.status === 200 && index.text.includes('三人行协同台') && index.text.includes('新对话'), '首页可访问且包含标题与新对话按钮');
+    assert(index.text.includes('id="setupBanner"') && index.text.includes('id="detailsToggle"'), '首页包含依赖提示条与细节开关');
     assert((await req(port, 'GET', '/app.js')).status === 200, '/app.js 可访问');
     assert((await req(port, 'GET', '/style.css')).status === 200, '/style.css 可访问');
 
@@ -105,10 +106,16 @@ async function main() {
 
     const apps = await req(port, 'GET', '/api/apps');
     assert(apps.status === 200 && apps.json && apps.json.ok && apps.json.apps, '/api/apps 可访问');
+    const appsForce = await req(port, 'GET', '/api/apps?force=1');
+    assert(appsForce.status === 200 && appsForce.json && appsForce.json.apps, '/api/apps?force=1 支持强制重新检测');
 
     assert((await req(port, 'POST', '/api/dispatch', {})).status === 400, '空指令派发返回 400');
     assert((await req(port, 'POST', '/api/dispatch', { text: 'test', agents: { opencode: false, doubao: false, workbuddy: false } })).status === 400, '全部成员取消勾选时返回 400 且不调用任何成员');
     assert((await req(port, 'POST', '/api/synthesize', {})).status === 400, '无结果时整合返回 400');
+
+    const newEmpty = await req(port, 'POST', '/api/new', {});
+    assert(newEmpty.status === 200 && newEmpty.json && newEmpty.json.ok, '无结果时 /api/new 返回成功（不调用 AI）');
+    assert(!fs.existsSync(path.join(tmp, 'last-run.json')), '/api/new 不会创建 last-run.json');
 
     const fileBad = await req(port, 'GET', '/api/file?path=' + encodeURIComponent('C:\\Windows\\win.ini'));
     assert(fileBad.status === 403, '/api/file 拒绝 WorkBuddy 目录之外的路径');

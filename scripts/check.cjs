@@ -40,7 +40,8 @@ for (const name of ['package.json', 'config.example.json']) {
 const required = [
   'index.html', 'app.js', 'style.css', 'server.cjs', 'launcher.cjs', 'stop.cjs',
   'start.vbs', 'stop.cmd', 'install.cmd', 'uninstall.cmd',
-  'README.md', 'LICENSE', 'docs/screenshot.png', '.github/workflows/release.yml',
+  'README.md', 'LICENSE', 'docs/screenshot.png', 'docs/index.html', '.github/workflows/release.yml',
+  'assets/app.ico', 'scripts/build-installer.cjs', 'installer/ChineseSimplified.isl',
 ];
 for (const name of required) {
   if (!fs.existsSync(path.join(root, name))) failures.push(name + ': 缺少文件');
