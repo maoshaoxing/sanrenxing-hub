@@ -1,0 +1,24 @@
+{
+  "_说明": "复制本文件为 config.local.json（同目录，不提交到 Git）后按需修改；留空或删除的项会自动探测。所有项也可用环境变量覆盖，优先级：环境变量 > config.local.json > 自动探测。",
+  "port": 8765,
+  "dataDir": "",
+  "edge": "",
+  "opencode": {
+    "exe": "",
+    "model": "opencode/deepseek-v4.1-flash-free",
+    "timeoutMs": 180000,
+    "workDir": ""
+  },
+  "doubao": {
+    "exe": "",
+    "port": 9333,
+    "timeoutMs": 180000,
+    "workDir": ""
+  },
+  "workbuddy": {
+    "exe": "",
+    "port": 9331,
+    "timeoutMs": 420000,
+    "model": "hy4flash-free"
+  }
+}

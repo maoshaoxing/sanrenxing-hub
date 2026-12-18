@@ -1,0 +1,22 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: 语法与文件检查
+        run: node scripts/check.cjs
+      - name: 本地接口隔离自检（不调用付费 AI）
+        run: node scripts/selftest.cjs

@@ -1,0 +1,12 @@
+# 本地运行数据、构建产物与个人配置（不要提交）
+node_modules/
+data/
+dist/
+release/
+runtime/
+config.local.json
+
+# 日志、系统临时文件
+*.log
+.DS_Store
+Thumbs.db
