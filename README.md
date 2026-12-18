@@ -1,5 +1,18 @@
 # 三人行协同台 · SanRenXing Hub
 
+[![GitHub release](https://img.shields.io/github/v/release/maoshaoxing/sanrenxing-hub?style=flat-square&label=release)](https://github.com/maoshaoxing/sanrenxing-hub/releases/latest)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-0078D4?style=flat-square&logo=windows11&logoColor=white)](https://github.com/maoshaoxing/sanrenxing-hub/releases/latest)
+[![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
+
+[![⬇ 下载 Windows 便携版](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-Windows%20%E4%BE%BF%E6%90%BA%E7%89%88-2ea44f?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/maoshaoxing/sanrenxing-hub/releases/latest)
+
+**下载页（推荐直接把这个链接发给别人）**：<https://github.com/maoshaoxing/sanrenxing-hub/releases/latest>  
+**直接下载当前版本**：<https://github.com/maoshaoxing/sanrenxing-hub/releases/download/v1.0.0/sanrenxing-hub-v1.0.0-win64.zip>
+
+> 下载 zip → 解压到任意目录 → 双击 `install.cmd` → 双击桌面「三人行协同台」。便携版已内置 Node.js，无需另装。
+
+---
+
 > 一句话需求，同时派给本机三个真实 AI 应用并行开工，各展所长。
 
 **OpenCode** 负责总控、规划与技术方案，**豆包工作**负责调研、资料与内容初稿，**WorkBuddy** 负责办公交付与真实文件。界面实时展示三位成员的状态、计时、工具调用与结果，最后由 OpenCode 免费整合成一份可直接采用的答复。
