@@ -47,6 +47,8 @@ async function req(port, method, urlPath, body) {
     payload = JSON.stringify(body);
     headers['Content-Length'] = Buffer.byteLength(payload);
   }
+  // 前端统一带的本地请求标记头
+  if (method !== 'GET') headers['X-Hub-Request'] = '1';
   const r = await rawRequest({ port, method, path: urlPath, headers, body: payload });
   let json = null;
   try { json = JSON.parse(r.text); } catch {}
@@ -62,13 +64,26 @@ function assert(cond, msg) {
 
 async function main() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sanrenxing-selftest-'));
+  const wsRoot = path.join(tmp, 'WorkBuddy');
+  const configFile = path.join(tmp, 'config.local.json');
+  fs.mkdirSync(path.join(wsRoot, '2026-12-18-10-00-00'), { recursive: true });
+  const htmlPath = path.join(wsRoot, '2026-12-18-10-00-00', 'report.html');
+  const mdPath = path.join(wsRoot, '2026-12-18-10-00-00', 'note.md');
+  fs.writeFileSync(htmlPath, '<html><body><script>alert(1)</script>hi</body></html>');
+  fs.writeFileSync(mdPath, '# hi');
   const port = await freePort();
   let child;
   let output = '';
   try {
     child = spawn(process.execPath, [path.join(root, 'server.cjs')], {
       cwd: root,
-      env: { ...process.env, HUB_PORT: String(port), HUB_DATA_DIR: tmp },
+      env: {
+        ...process.env,
+        HUB_PORT: String(port),
+        HUB_DATA_DIR: tmp,
+        HUB_CONFIG_FILE: configFile,
+        WORKBUDDY_WORKSPACE_ROOT: wsRoot,
+      },
       windowsHide: true,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -124,6 +139,55 @@ async function main() {
 
     const badHost = await rawRequest({ port, path: '/api/ping', headers: { Host: 'evil.example' } });
     assert(badHost.status === 403, '非本机 Host 请求被拒绝（403）');
+
+    // ---- 来源校验 ----
+    const csrfOrigin = await rawRequest({
+      port, method: 'POST', path: '/api/new',
+      headers: { 'Content-Type': 'application/json', 'X-Hub-Request': '1', Origin: 'http://evil.example' }, body: '{}',
+    });
+    assert(csrfOrigin.status === 403, '跨站 Origin 的 POST 被拒绝（403）');
+    const noHubHeader = await rawRequest({
+      port, method: 'POST', path: '/api/new',
+      headers: { 'Content-Type': 'application/json' }, body: '{}',
+    });
+    assert(noHubHeader.status === 403, '缺少 X-Hub-Request 的 POST 被拒绝（403）');
+    const crossSiteGet = await rawRequest({ port, path: '/api/state', headers: { 'Sec-Fetch-Site': 'cross-site' } });
+    assert(crossSiteGet.status === 403, 'Sec-Fetch-Site: cross-site 的接口请求被拒绝（403）');
+    const sameOriginPost = await rawRequest({
+      port, method: 'POST', path: '/api/new',
+      headers: { 'Content-Type': 'application/json', 'X-Hub-Request': '1', Origin: 'http://127.0.0.1:' + port, 'Sec-Fetch-Site': 'same-origin' }, body: '{}',
+    });
+    assert(sameOriginPost.status === 200, '本机同源 POST 正常放行');
+
+    // ---- 安全响应头 ----
+    assert(index.headers['x-frame-options'] === 'DENY', '响应带 X-Frame-Options: DENY');
+    assert(index.headers['x-content-type-options'] === 'nosniff', '响应带 X-Content-Type-Options: nosniff');
+    assert(/default-src 'self'/.test(index.headers['content-security-policy'] || ''), '响应带 Content-Security-Policy');
+
+    // ---- 模型配置 ----
+    const models = state.json.models;
+    assert(models && models.opencode && models.doubao && models.workbuddy, '/api/state 下发三位成员的模型配置');
+    assert(models.opencode.programmatic === true && models.opencode.model === 'opencode/deepseek-v4.1-flash-free', 'OpenCode 模型可程序化切换且带默认值');
+    assert(models.doubao.programmatic === false && models.doubao.editable === false, '豆包工作的模型明确标注为不可程序化切换');
+    assert(models.workbuddy.programmatic === true, 'WorkBuddy 模型可程序化切换');
+    assert((await req(port, 'POST', '/api/models', { opencode: 'bad model' })).status === 400, '非法模型 ID 被拒绝（400）');
+    assert((await req(port, 'POST', '/api/models', { doubao: 'doubao-pro' })).status === 400, '豆包工作模型不可通过接口修改（400）');
+    const savedModel = await req(port, 'POST', '/api/models', { opencode: 'opencode/test-model-a', workbuddy: 'test-free-1' });
+    assert(savedModel.status === 200 && savedModel.json.models.opencode.model === 'opencode/test-model-a', '保存后 /api/models 立即返回新模型');
+    const cfgOnDisk = JSON.parse(fs.readFileSync(configFile, 'utf8'));
+    assert(cfgOnDisk.opencode.model === 'opencode/test-model-a' && cfgOnDisk.workbuddy.model === 'test-free-1', '模型写入指定配置文件');
+    const resetModel = await req(port, 'POST', '/api/models', { reset: true });
+    assert(resetModel.json.models.opencode.model === 'opencode/deepseek-v4.1-flash-free', '恢复默认模型生效');
+    assert(!fs.existsSync(configFile), '恢复默认后清理掉只含模型的配置文件');
+
+    // ---- 交付文件访问 ----
+    const htmlFile = await rawRequest({ port, path: '/api/file?path=' + encodeURIComponent(htmlPath) });
+    assert(htmlFile.status === 200 && /^attachment/.test(htmlFile.headers['content-disposition'] || ''), '/api/file 对 html 强制 attachment');
+    const mdFile = await rawRequest({ port, path: '/api/file?path=' + encodeURIComponent(mdPath) });
+    assert(mdFile.status === 200 && /^inline/.test(mdFile.headers['content-disposition'] || ''), '文本交付文件仍可 inline 预览');
+    assert(/sandbox/.test(mdFile.headers['content-security-policy'] || ''), 'inline 预览带 CSP sandbox');
+    const hiddenFile = await rawRequest({ port, path: '/api/file?path=' + encodeURIComponent(path.join(tmp, '.workbuddy', 'memory.json')) });
+    assert(hiddenFile.status === 403, '/api/file 拒绝 .workbuddy 等隐藏目录');
 
     assert((await req(port, 'GET', '/no-such-page')).status === 404, '未知路径返回 404');
     assert(child.exitCode === null, '测试期间服务保持运行');

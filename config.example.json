@@ -1,5 +1,5 @@
 {
-  "_说明": "复制本文件为 config.local.json（同目录，不提交到 Git）后按需修改；留空或删除的项会自动探测。所有项也可用环境变量覆盖，优先级：环境变量 > config.local.json > 自动探测。",
+  "_说明": "复制本文件为 config.local.json（同目录，不提交到 Git）后按需修改；留空或删除的项会自动探测。所有项也可用环境变量覆盖，优先级：环境变量 > config.local.json > 自动探测。模型项也可以在协同台界面的「模型设置」里修改，保存后立即生效。",
   "port": 8765,
   "dataDir": "",
   "edge": "",
@@ -13,12 +13,20 @@
     "exe": "",
     "port": 9333,
     "timeoutMs": 180000,
-    "workDir": ""
+    "workDir": "",
+    "model": "follow-app"
   },
   "workbuddy": {
     "exe": "",
     "port": 9331,
     "timeoutMs": 420000,
-    "model": "hy4flash-free"
+    "model": "hy4flash-free",
+    "allowAlwaysPermissions": false
+  },
+  "_模型说明": {
+    "opencode.model": "程序化生效：派发时作为 opencode run -m <模型ID> 传入。可用 `opencode models` 查看本机可用模型。",
+    "doubao.model": "豆包工作是网页端应用，官方没有可编程的模型切换接口，只能填 follow-app（表示沿用豆包工作窗口内手动选择的模型）；协同台不会去点击它的界面选择器。",
+    "workbuddy.model": "程序化生效：通过 ACP session/set_config_option 切换；若该 ID 不在 WorkBuddy 可用模型列表内，会保持原模型并在 dataDir/server.log 记录。",
+    "workbuddy.allowAlwaysPermissions": "默认 false：ACP 权限确认只回 allow_once（本次允许）。设为 true 才会在选项里接受 allow_always。"
   }
 }

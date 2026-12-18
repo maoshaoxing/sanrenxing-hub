@@ -33,6 +33,27 @@
             <p class="status-tip">已登录的官方应用由协同台在后台真实调用；不需要管理员权限，也不会上传数据。</p>
           </div>
         </details>
+        <details class="status-menu model-menu" id="modelMenu">
+          <summary class="status-summary" id="modelSummary" aria-label="设置每位成员使用的大模型">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h9M17 18h3"></path><circle cx="15" cy="6" r="2"></circle><circle cx="9" cy="12" r="2"></circle><circle cx="15" cy="18" r="2"></circle></svg>
+            <span>模型设置</span>
+            <svg class="chev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </summary>
+          <div class="status-panel model-panel">
+            <div class="status-panel-head">
+              <span>每位成员的模型</span>
+              <span class="model-file" id="modelFile"></span>
+            </div>
+            <form id="modelForm">
+              <div class="model-fields" id="modelFields"></div>
+              <p class="status-tip" id="modelTip">保存后立即生效，并写入本机配置文件；环境变量优先于配置文件。豆包工作为网页端应用，模型需在它自己的窗口里手动切换。</p>
+              <div class="model-actions">
+                <button type="button" class="mini-btn" id="modelResetBtn">恢复默认</button>
+                <button type="submit" class="mini-btn primary" id="modelSaveBtn">保存模型设置</button>
+              </div>
+            </form>
+          </div>
+        </details>
         <button id="newChatBtn" class="new-chat-btn" type="button" title="清空当前结果区，开始新对话（不会删除已生成的文件）">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           <span>新对话</span>

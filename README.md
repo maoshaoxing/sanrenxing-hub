@@ -164,8 +164,8 @@
 - **并行与分工边界**：同一轮中三位成员同时启动、互不阻塞；状态变化通过 SSE 以约 70ms 节流推送整轮快照。只有 WorkBuddy 负责创建交付文件；OpenCode 与豆包工作的提示词都明确要求只输出文字内容、不创建或保存文件。
 - **OpenCode**：解析 `opencode-cli.exe run --format json` 的 NDJSON 事件（文本块、`step_finish` 费用 / token、错误）。
 - **豆包工作**：应用需带 `--remote-debugging-port=9333` 启动。协同台发现它未运行时自动以该参数启动；每次派发点击真实界面「新建任务」，把提示词写入编辑器并点击发送，再从消息列表抓取真实回复，直到界面进入空闲状态且回复稳定。
-- **WorkBuddy**：读取 `%USERPROFILE%\.workbuddy\sessions\*.json` 发现当前活跃任务会话及其本地 ACP 网关，使用 `session/load`、`session/set_config_option`（切免费模型）、`session/prompt` 执行；工具调用与回复通过 POST 响应流中的 `session/update` 实时获取，并自动应答权限请求。任务工作目录为 `%USERPROFILE%\WorkBuddy\<日期-时间>\`，交付文件只列出该轮新建 / 修改的真实文件，并过滤 `.workbuddy`、`.git`、`node_modules`、`__pycache__` 等内部内容。
-- **文件访问**：`/api/file` 与 `/api/reveal` 只允许 `%USERPROFILE%\WorkBuddy` 和 `%USERPROFILE%\.workbuddy` 两个根目录内的文件，其他路径一律 403。
+- **WorkBuddy**：读取 `%USERPROFILE%\.workbuddy\sessions\*.json` 发现当前活跃任务会话及其本地 ACP 网关，使用 `session/load`、`session/set_config_option`（切换模型，默认 `hy4flash-free`）、`session/prompt` 执行；工具调用与回复通过 POST 响应流中的 `session/update` 实时获取，并自动应答权限请求（默认只回 `allow_once`，`allow_always` 需在配置里显式开启）。任务工作目录为 `%USERPROFILE%\WorkBuddy\<日期-时间>\`，交付文件只列出该轮新建 / 修改的真实文件，并过滤 `.workbuddy`、`.git`、`node_modules`、`__pycache__` 等内部内容。
+- **文件访问**：`/api/file` 与 `/api/reveal` 只允许 `%USERPROFILE%\WorkBuddy`（WorkBuddy 任务工作目录）内的文件，隐藏目录（如 `.workbuddy`、`.git`）与其他路径一律 403；`html/htm/xhtml/svg/xml/xsl` 强制 `Content-Disposition: attachment`，文本类 inline 预览额外加 `CSP sandbox`，避免 AI 生成的文件以同源页面执行。
 - **工作目录隔离**：协同台启动 OpenCode 时使用 `%LOCALAPPDATA%\sanrenxing-hub\opencode-workspace`，启动豆包工作时使用 `%LOCALAPPDATA%\sanrenxing-hub\doubao-workspace`，避免在程序目录留下临时文件。豆包工作若启用「本地运行」并自行创建文件，这些文件不纳入协同台交付文件条，最终交付以 WorkBuddy 卡片中的文件为准。
 - **持久化**：每轮最新状态保存在数据目录的 `last-run.json`，窗口刷新或服务重启后仍能看到上一轮结果（进行中的任务会标记为已中断）。
 
@@ -180,6 +180,7 @@
 | `POST /api/dispatch` | 派发需求：`{ text, agents?: { opencode, doubao, workbuddy } }` |
 | `POST /api/new` | 开启新对话：`{ runId? }`，清空当前一轮与 `last-run.json`，不调用任何 AI；当前轮或整合进行中返回 409，`runId` 不匹配返回 409 |
 | `POST /api/synthesize` | 触发 OpenCode 整合：`{ runId? }` |
+| `POST /api/models` | 保存成员模型：`{ opencode?, workbuddy? }` 或 `{ reset: true }`；其他值（含豆包工作）会被 400 拒绝 |
 | `GET /api/file?path=...` | 打开 / 下载 WorkBuddy 目录内文件 |
 | `POST /api/reveal` | 在资源管理器中定位文件：`{ path }` |
 
@@ -206,18 +207,32 @@
     "exe": "",                  // DoubaoWork.exe；留空常见目录 + 卸载注册表 + PATH
     "port": 9333,               // 豆包工作 CDP 调试端口
     "timeoutMs": 180000,
-    "workDir": ""               // 留空使用 %LOCALAPPDATA%\sanrenxing-hub\doubao-workspace
+    "workDir": "",              // 留空使用 %LOCALAPPDATA%\sanrenxing-hub\doubao-workspace
+    "model": "follow-app"       // 只能是 follow-app：豆包工作网页端没有可编程的模型切换接口
   },
   "workbuddy": {
     "exe": "",                  // WorkBuddy.exe；留空常见目录 + 卸载注册表 + PATH
     "port": 9331,               // WorkBuddy CDP 调试端口
     "timeoutMs": 420000,
-    "model": "hy4flash-free"    // 如需改模型，请自行确认计费规则
+    "model": "hy4flash-free",   // 通过 ACP session/set_config_option 生效；非免费模型请自行确认计费
+    "allowAlwaysPermissions": false  // 默认只回 allow_once；设为 true 才接受 allow_always
   }
 }
 ```
 
-**环境变量**：`HUB_PORT`、`HUB_DATA_DIR`、`EDGE_EXE`、`OPENCODE_CLI`、`OPENCODE_MODEL`、`OPENCODE_WORKDIR`、`OPENCODE_TIMEOUT_MS`、`DOUBAO_EXE`、`DOUBAO_PORT`、`DOUBAO_WORKDIR`、`DOUBAO_TIMEOUT_MS`、`WORKBUDDY_EXE`、`WORKBUDDY_PORT`、`WORKBUDDY_MODEL`、`WORKBUDDY_TIMEOUT_MS`。
+### 每位成员的模型
+
+顶栏「**模型设置**」可以分别配置三位成员的大模型，保存后立即生效并写入配置文件（`config.local.json` 或 `%APPDATA%\sanrenxing-hub\config.json`）；「恢复默认」会清掉配置文件里的模型项。`/api/state` 的 `models` 字段会下发当前值、是否可程序化切换、是否被环境变量锁定。
+
+| 成员 | 配置项 | 是否程序化生效 | 说明 |
+| --- | --- | --- | --- |
+| OpenCode | `opencode.model` | 是 | 派发时作为 `opencode run -m <模型ID>` 传入，可用 `opencode models` 查看本机可用模型 |
+| WorkBuddy | `workbuddy.model` | 是 | 通过 ACP `session/set_config_option` 切换；不在其可用模型列表时保持原模型并写日志，界面输入框会给出最近一次探测到的可用模型 |
+| 豆包工作 | `doubao.model` | 否 | 网页端应用没有可编程的模型切换接口；只能在豆包工作窗口里手动选择，协同台下一次派发沿用该窗口当前模型。配置项固定为 `follow-app`，界面显示为只读并标注「需在应用内手动切换」，不做假开关 |
+
+环境变量 `OPENCODE_MODEL` / `WORKBUDDY_MODEL` / `DOUBAO_MODEL` 优先级最高：设置后界面会显示「环境变量锁定」，保存值要等去掉环境变量后才会生效。
+
+**环境变量**：`HUB_PORT`、`HUB_DATA_DIR`、`HUB_CONFIG_FILE`、`EDGE_EXE`、`OPENCODE_CLI`、`OPENCODE_MODEL`、`OPENCODE_WORKDIR`、`OPENCODE_TIMEOUT_MS`、`DOUBAO_EXE`、`DOUBAO_MODEL`、`DOUBAO_PORT`、`DOUBAO_WORKDIR`、`DOUBAO_TIMEOUT_MS`、`WORKBUDDY_EXE`、`WORKBUDDY_PORT`、`WORKBUDDY_MODEL`、`WORKBUDDY_TIMEOUT_MS`、`WORKBUDDY_WORKSPACE_ROOT`、`WORKBUDDY_HOME`。
 
 **数据目录**默认位于 `%LOCALAPPDATA%\sanrenxing-hub\data\`，保存：
 
@@ -287,8 +302,11 @@
 ## 安全与隐私
 
 - 服务只监听 `127.0.0.1`，Host 头必须是 `127.0.0.1` 或 `localhost`，否则返回 403。
+- 本地接口做来源校验：`Origin` 必须是本机同端口，`Sec-Fetch-Site` 只接受 `same-origin` / `none`；所有 POST 还要求前端统一携带的 `X-Hub-Request: 1`，跨站页面既带不了该头也会被来源校验拦住。
+- 所有响应带 `Content-Security-Policy`（`default-src 'self'`，禁止内联脚本与框架嵌入）、`X-Frame-Options: DENY`、`X-Content-Type-Options: nosniff`。
 - 不收集、不上传任何遥测；不读取浏览器 Cookie、应用登录凭据或 API Key。协同台使用你已经登录的官方应用的本地界面 / CLI / 本地网关。
-- 文件读取与资源管理器定位只允许 `%USERPROFILE%\WorkBuddy` 和 `%USERPROFILE%\.workbuddy` 下的路径。
+- 文件读取与资源管理器定位只允许 `%USERPROFILE%\WorkBuddy`（WorkBuddy 任务工作目录）下的路径，且拒绝任何隐藏目录；`html/htm/xhtml/svg/xml` 一律强制下载而不当页面执行。
+- 启动豆包工作 / WorkBuddy 时不加 `--remote-allow-origins=*`：协同台的 CDP 客户端使用 Node 原生 WebSocket、不发送 Origin 头，无需放开任何来源。
 - 自动化测试期间的真实调用记录已在上文披露；运行 `npm test` 不会消耗任何额度。
 - 发现安全问题或兼容性问题，欢迎在 GitHub Issues 中反馈（请勿附带个人文件内容或账号信息）。
 

@@ -14,7 +14,8 @@ const { spawnSync } = require('child_process');
 
 const root = path.resolve(__dirname, '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-const version = String(pkg.version || '1.1.0');
+const version = String(pkg.version || '').trim();
+if (!version) throw new Error('package.json 缺少 version 字段（版本号唯一来源）');
 const distDir = path.join(root, 'dist');
 const stagingDir = path.join(distDir, `sanrenxing-hub-v${version}-win64`);
 const installerBuildDir = path.join(distDir, 'installer');

@@ -9,7 +9,8 @@ const zlib = require('zlib');
 
 const root = path.resolve(__dirname, '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-const version = pkg.version || '1.1.0';
+const version = String(pkg.version || '').trim();
+if (!version) throw new Error('package.json 缺少 version 字段（版本号唯一来源）');
 const folderName = `sanrenxing-hub-v${version}-win64`;
 const distDir = path.join(root, 'dist');
 const staging = path.join(distDir, folderName);

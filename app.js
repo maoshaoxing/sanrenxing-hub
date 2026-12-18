@@ -14,8 +14,13 @@
   const EMPTY_SVG = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"></path><path d="M6.3 6.3l2.2 2.2M15.5 15.5l2.2 2.2M17.7 6.3l-2.2 2.2M8.5 15.5l-2.2 2.2"></path></svg>';
 
   const $ = (sel, root = document) => root.querySelector(sel);
+  const HUB_HEADER = { 'X-Hub-Request': '1' };
+  /** 所有本地接口请求统一带来源标记头（GET /api/events 由 EventSource 发起，改用 Origin/Sec-Fetch-Site 校验） */
+  function apiFetch(url, opts = {}) {
+    return fetch(url, { cache: 'no-store', ...opts, headers: { ...HUB_HEADER, ...(opts.headers || {}) } });
+  }
   const state = {
-    meta: {}, order: ORDER, apps: null, run: null, sending: false,
+    meta: {}, order: ORDER, apps: null, run: null, models: null, sending: false,
     selected: loadSelected(), autoDisabled: loadAutoDisabled(), showDetails: loadShowDetails(),
     refreshingApps: false, cards: {}, serverInfo: null, esWasDown: false,
   };
@@ -249,7 +254,7 @@
     state.refreshingApps = true;
     if (force) setRecheckBusy(true);
     try {
-      const r = await fetch('/api/apps' + (force ? '?force=1' : ''), { cache: 'no-store' });
+      const r = await apiFetch('/api/apps' + (force ? '?force=1' : ''));
       const d = await r.json();
       if (d && d.apps) {
         state.apps = d.apps;
@@ -578,6 +583,97 @@
     els.detailsToggle.textContent = state.showDetails ? '收起细节' : '执行细节';
   }
 
+  // ---------- 模型设置：每位成员的大模型 ----------
+  function renderModels() {
+    const wrap = els.modelFields;
+    if (!wrap) return;
+    const models = state.models || {};
+    if (els.modelFile) els.modelFile.textContent = models.configFile ? '写入本机配置文件' : '';
+    wrap.innerHTML = '';
+    for (const id of ORDER) {
+      const m = models[id];
+      if (!m) continue;
+      const row = document.createElement('div'); row.className = 'model-row'; row.dataset.agent = id;
+      const head = document.createElement('div'); head.className = 'model-row-head';
+      const name = document.createElement('b'); name.textContent = m.name;
+      const badge = document.createElement('span');
+      if (!m.programmatic) { badge.className = 'model-badge manual'; badge.textContent = '需在应用内手动切换'; }
+      else if (m.envLocked) { badge.className = 'model-badge locked'; badge.textContent = '环境变量锁定'; }
+      else { badge.className = 'model-badge auto'; badge.textContent = '可程序化切换'; }
+      head.appendChild(name); head.appendChild(badge); row.appendChild(head);
+
+      const input = document.createElement('input');
+      input.className = 'model-input'; input.type = 'text'; input.id = 'model-' + id;
+      input.value = m.model || ''; input.spellcheck = false; input.autocomplete = 'off';
+      input.disabled = !m.editable || !!m.envLocked;
+      if (m.options && m.options.length) {
+        const listId = 'model-list-' + id;
+        const dl = document.createElement('datalist'); dl.id = listId;
+        for (const o of m.options) { const opt = document.createElement('option'); opt.value = o; dl.appendChild(opt); }
+        row.appendChild(dl); input.setAttribute('list', listId);
+      }
+      row.appendChild(input);
+
+      const note = document.createElement('p'); note.className = 'model-note';
+      if (m.programmatic) {
+        note.textContent = m.mechanism + (m.envLocked ? '（当前由环境变量锁定，保存值要等去掉环境变量后才会生效）' : '');
+      } else {
+        note.textContent = m.mechanism + ' 替代方式：' + m.alternative;
+      }
+      row.appendChild(note);
+      wrap.appendChild(row);
+    }
+    if (els.modelTip && models.doubao && !models.doubao.programmatic) {
+      els.modelTip.textContent = '保存后立即生效，并写入本机配置文件；环境变量优先于配置文件。豆包工作的模型无法程序化切换，需在它自己的窗口里手动选择。';
+    }
+  }
+
+  async function saveModels(e) {
+    if (e) e.preventDefault();
+    const models = state.models || {};
+    const body = {};
+    for (const id of ORDER) {
+      const m = models[id];
+      if (!m || !m.editable || m.envLocked) continue;
+      const input = document.getElementById('model-' + id);
+      if (input && input.value.trim() !== m.model) body[id] = input.value.trim();
+    }
+    if (!Object.keys(body).length) { toast('模型没有改动'); return; }
+    if (els.modelSaveBtn) { els.modelSaveBtn.disabled = true; els.modelSaveBtn.textContent = '保存中…'; }
+    try {
+      const res = await apiFetch('/api/models', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.error || ('保存失败 HTTP ' + res.status));
+      state.models = data.models || state.models;
+      renderModels();
+      toast('模型设置已保存并生效');
+    } catch (err) {
+      toast('保存模型设置失败：' + err.message);
+    } finally {
+      if (els.modelSaveBtn) { els.modelSaveBtn.disabled = false; els.modelSaveBtn.textContent = '保存模型设置'; }
+    }
+  }
+
+  async function resetModels() {
+    if (els.modelResetBtn) els.modelResetBtn.disabled = true;
+    try {
+      const res = await apiFetch('/api/models', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reset: true }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.error || ('恢复失败 HTTP ' + res.status));
+      state.models = data.models || state.models;
+      renderModels();
+      toast('已恢复默认模型');
+    } catch (err) {
+      toast('恢复默认失败：' + err.message);
+    } finally {
+      if (els.modelResetBtn) els.modelResetBtn.disabled = false;
+    }
+  }
+
   // ---------- 操作 ----------
   function autosize() {
     const el = els.promptInput;
@@ -595,7 +691,7 @@
     if (!agents.opencode && !agents.doubao && !agents.workbuddy) { toast('请至少勾选一位已安装的成员'); return; }
     state.sending = true; updateDispatchUI();
     try {
-      const res = await fetch('/api/dispatch', {
+      const res = await apiFetch('/api/dispatch', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text, agents }),
       });
@@ -620,7 +716,7 @@
     }
     els.newChatBtn.disabled = true;
     try {
-      const res = await fetch('/api/new', {
+      const res = await apiFetch('/api/new', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ runId: state.run.id }),
       });
@@ -641,7 +737,7 @@
     if (!run || els.synthBtn.disabled) return;
     els.synthBtn.disabled = true; els.synthBtn.textContent = 'OpenCode 正在整合…';
     try {
-      const res = await fetch('/api/synthesize', {
+      const res = await apiFetch('/api/synthesize', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ runId: run.id }),
       });
@@ -699,20 +795,22 @@
   }
 
   async function fetchState() {
-    const r = await fetch('/api/state', { cache: 'no-store' });
+    const r = await apiFetch('/api/state');
     if (!r.ok) throw new Error('HTTP ' + r.status);
     return await r.json();
   }
   function applyState(data) {
     state.meta = data.meta || {}; state.order = data.order || ORDER;
-    state.run = data.run || null; state.apps = data.apps || null; state.serverInfo = data.server || null;
+    state.run = data.run || null; state.apps = data.apps || null; state.models = data.models || null;
+    state.serverInfo = data.server || null;
   }
   async function resync() {
     try {
       const data = await fetchState();
-      state.run = data.run || null; state.apps = data.apps || null; state.serverInfo = data.server || null;
+      state.run = data.run || null; state.apps = data.apps || null;
+      state.models = data.models || state.models; state.serverInfo = data.server || null;
       if (data.meta) state.meta = data.meta;
-      renderApps(); renderRun();
+      renderApps(); renderRun(); renderModels();
     } catch {}
   }
 
@@ -737,6 +835,8 @@
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); dispatch(); }
     });
     els.synthBtn.addEventListener('click', synthesize);
+    els.modelForm.addEventListener('submit', saveModels);
+    els.modelResetBtn.addEventListener('click', resetModels);
     els.synthCopyBtn.addEventListener('click', () => copyText((state.run && state.run.synthesis && state.run.synthesis.text) || '', els.synthCopyBtn));
     els.micBtn.addEventListener('click', toggleVoice);
     els.detailsToggle.addEventListener('click', () => {
@@ -749,9 +849,11 @@
     });
     document.addEventListener('click', (e) => {
       if (els.statusMenu.open && !els.statusMenu.contains(e.target)) els.statusMenu.open = false;
+      if (els.modelMenu && els.modelMenu.open && !els.modelMenu.contains(e.target)) els.modelMenu.open = false;
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && els.statusMenu.open) { els.statusMenu.open = false; els.statusSummary.focus(); }
+      if (e.key === 'Escape' && els.modelMenu && els.modelMenu.open) els.modelMenu.open = false;
     });
     els.cards.addEventListener('click', async (e) => {
       const copyBtn = e.target.closest('[data-copy]');
@@ -764,7 +866,7 @@
       const rev = e.target.closest('[data-reveal]');
       if (rev) {
         try {
-          const res = await fetch('/api/reveal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: rev.dataset.reveal }) });
+          const res = await apiFetch('/api/reveal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: rev.dataset.reveal }) });
           const d = await res.json().catch(() => ({}));
           if (!res.ok || !d.ok) toast(d.error || '打开文件夹失败');
         } catch { toast('打开文件夹失败'); }
@@ -777,13 +879,14 @@
       'toast', 'statusMenu', 'statusSummary', 'appStatusDot', 'appStatusText', 'appStatusList', 'recheckBtn',
       'newChatBtn', 'setupBanner', 'promptInput', 'micBtn', 'dispatchBtn', 'dispatchLabel', 'agentToggles',
       'runBadge', 'runText', 'detailsToggle', 'cards', 'synthCard', 'synthBtn', 'synthCopyBtn', 'synthBody', 'srvInfo',
+      'modelMenu', 'modelForm', 'modelFields', 'modelFile', 'modelTip', 'modelSaveBtn', 'modelResetBtn',
     ]) els[id] = document.getElementById(id);
     bindEvents();
     applyDetailsMode();
     try {
       const data = await fetchState();
       applyState(data);
-      buildToggles(); buildCards();
+      buildToggles(); buildCards(); renderModels();
       if (state.serverInfo) els.srvInfo.textContent = '服务端口 ' + state.serverInfo.port;
       renderApps(); renderRun(); autosize();
     } catch (e) {
@@ -798,7 +901,7 @@
         try {
           const data = await fetchState();
           if (!state.meta.opencode) {
-            applyState(data); buildToggles(); buildCards();
+            applyState(data); buildToggles(); buildCards(); renderModels();
             if (state.serverInfo) els.srvInfo.textContent = '服务端口 ' + state.serverInfo.port;
             renderApps(); renderRun(); autosize();
           }

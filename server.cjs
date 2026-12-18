@@ -40,9 +40,55 @@ const AGENT_META = {
     id: 'workbuddy', name: 'WorkBuddy', icon: 'WB', accent: '#0f9d6b', soft: '#e7f8f1',
     role: '办公交付 · 文件执行', cost: '免费模型 · 不扣积分', tone: 'free',
     desc: '把需求落成文档、清单、表格等可下载文件，保存在 WorkBuddy 任务工作目录里。',
-    idleHint: '默认免费模型 hy4flash-free',
+    idleHint: '默认免费模型 ' + config.workbuddy.model,
   },
 };
+
+// 每位成员的模型能力说明：programmatic=false 的项不会做假开关，只给出人工替代方式
+const MODEL_DOC = {
+  opencode: {
+    programmatic: true,
+    mechanism: '派发时以 opencode run -m <模型ID> 传入，同时写入配置文件的 opencode.model。',
+  },
+  doubao: {
+    programmatic: false,
+    mechanism: '豆包工作是网页端应用，官方没有可编程的模型切换接口；协同台也不会去模拟点击它的模型选择器（避免依赖第三方界面 DOM）。',
+    alternative: '在豆包工作窗口里手动选择模型，协同台下一次派发会沿用该窗口当前模型；本项仅记录说明，不会自动切换。',
+  },
+  workbuddy: {
+    programmatic: true,
+    mechanism: '连接 WorkBuddy ACP 网关后调用 session/set_config_option（configId=model）切换；模型 ID 不在 WorkBuddy 可用列表时保持原模型并写入日志。',
+  },
+};
+
+/** 下发给前端的模型配置状态 */
+function buildModels() {
+  const wb = currentRun && currentRun.agents && currentRun.agents.workbuddy;
+  const available = (wb && wb.meta && Array.isArray(wb.meta.availableModels)) ? wb.meta.availableModels : [];
+  const current = {
+    opencode: config.opencode.model,
+    doubao: config.doubao.model,
+    workbuddy: config.workbuddy.model,
+  };
+  const out = {};
+  for (const id of AGENT_ORDER) {
+    const doc = MODEL_DOC[id];
+    out[id] = {
+      agent: id,
+      name: AGENT_META[id].name,
+      model: current[id],
+      defaultModel: config.MODEL_DEFAULTS[id],
+      programmatic: doc.programmatic,
+      editable: doc.programmatic,
+      envLocked: !!config.MODEL_ENV_LOCK[id],
+      mechanism: doc.mechanism,
+      alternative: doc.alternative || '',
+      options: id === 'workbuddy' ? available : [],
+    };
+  }
+  out.configFile = config.modelsFile;
+  return out;
+}
 
 // ---------------------------------------------------------------------------
 // 运行状态
@@ -83,7 +129,7 @@ function broadcastRun() {
   let payload;
   try { payload = 'data: ' + JSON.stringify({ type: 'run', run: currentRun }) + '\n\n'; } catch { return; }
   for (const res of clients) {
-    try { res.write(payload); } catch {}
+    try { res.write(payload); } catch { clients.delete(res); }
   }
 }
 
@@ -106,7 +152,7 @@ function newAgentState(id, enabled) {
     text: '', tools: [], files: [], error: null, meta: {},
     startedAt: null, endedAt: null, elapsedMs: 0,
     costNote: id === 'doubao' ? '本次调用会消耗少量豆包 AI 额度'
-      : id === 'workbuddy' ? '默认使用免费模型 hy4flash-free，不扣积分'
+      : id === 'workbuddy' ? '默认使用免费模型 ' + config.workbuddy.model + '，不扣积分'
       : '使用免费模型，费用 $0',
   };
 }
@@ -122,39 +168,67 @@ function createRun(text, enabled) {
 }
 
 // ---------------------------------------------------------------------------
-// 提示词：同一句话，按角色分工拆给三位成员
+// 提示词：同一句话，按角色分工拆给三位成员；每位成员都知道自己在一个团队里
 // ---------------------------------------------------------------------------
+const TEAM = {
+  opencode: { name: 'OpenCode', role: '总控 · 规划 · 技术方案', good: '拆解需求、做技术判断、给出可执行方案与步骤' },
+  doubao: { name: '豆包工作', role: '调研 · 资料 · 内容初稿', good: '资料调研、事实核对、写中文内容与文案初稿' },
+  workbuddy: { name: 'WorkBuddy', role: '办公交付 · 文件执行', good: '把成果落成文档、清单、表格等可下载文件' },
+};
+
+/** 给某位成员的团队上下文：其余成员是谁、各自擅长什么、如何交接与互补 */
+function teamContext(selfId) {
+  const me = TEAM[selfId];
+  const mates = Object.entries(TEAM).filter(([id]) => id !== selfId);
+  return [
+    '【团队上下文】你所在的「三人行协同台」是一个三人小组：同一条用户需求会被同时派发给三位成员并行开工，最后由 OpenCode 把三份结果汇总成一份答复。',
+    `你的身份：${me.name}，角色【${me.role}】，最擅长${me.good}。`,
+    '另外两位成员（正在和你并行处理同一条需求）：',
+    ...mates.map(([, t]) => `· ${t.name} —— ${t.role}：${t.good}；`),
+    `协作与互补：只做你角色最擅长的那一段，把其余部分留给 ${mates.map(([, t]) => t.name).join('、')}；不要重复他们的工作，也不要声称替他们完成了产出。`,
+    '交接方式：结尾用一句话说明你这段结果可以怎么被搭档继续使用（例如“调研结论可直接作为 WorkBuddy 写文件的素材”）。',
+  ].join('\n');
+}
+
 function buildPrompts(text) {
   return {
     opencode: [
-      '你是「三人协同台」里的 OpenCode，担任【总控·规划·技术方案】角色（免费模型、响应快）。',
+      teamContext('opencode'),
+      '',
+      '你是这个小组里唯一负责最终整合的人：除了自己这一段，还要在整合阶段把三方结果汇总。',
       '用户的一句话需求是：', text, '',
       '请直接输出你的专业成果：',
       '1. 需求拆解与关键判断（1-2 句）；',
       '2. 可执行方案 / 技术建议 / 行动步骤（分点，具体到能照着做）；',
-      '3. 给两位搭档的交接要点：豆包工作负责调研与内容初稿，WorkBuddy 负责产出办公文件。',
-      '要求：中文，直接给正文，紧凑清晰，控制在 350 字以内；不要寒暄、不要复述指令、不要反问；你只负责规划与建议，不要创建、修改或保存任何文件，也不要声称已生成文件（交付文件由 WorkBuddy 负责）。',
+      '3. 给两位搭档的交接要点：豆包工作负责调研与内容初稿，WorkBuddy 负责产出办公文件；',
+      '4. 一句话说明你期望整合时如何合并三份结果（谁出事实、谁出方案、谁出交付文件）。',
+      '要求：中文，直接给正文，紧凑清晰，控制在 400 字以内；不要寒暄、不要复述指令、不要反问；你只负责规划与建议，不要创建、修改或保存任何文件，也不要声称已生成文件（交付文件由 WorkBuddy 负责）。',
     ].join('\n'),
     doubao: [
-      '你是「三人协同台」里的豆包工作，担任【资料调研·内容创作】角色。',
+      teamContext('doubao'),
+      '',
       '用户的一句话需求是：', text, '',
       '请直接产出你这个角色的成果：围绕需求给出准确、具体、有条理的中文内容初稿（要点清单、事实资料、解释或文案；适合直接作为最终答复的内容素材）。',
-      '要求：只输出成果正文，不要寒暄、不要反问、不要提到你是被协同台调用的；不要创建、保存文件，不要调用本地执行，也不要声称已保存文件（交付文件由 WorkBuddy 负责）；内容精炼，控制在 380 字以内。',
+      '如果某部分更适合 OpenCode 出方案、或更适合 WorkBuddy 落成文件，用一句话指出来即可，不要替他们完成。',
+      '要求：只输出成果正文，不要寒暄、不要反问、不要提到你是被协同台调用的；不要创建、保存文件，不要调用本地执行，也不要声称已保存文件（交付文件由 WorkBuddy 负责）；内容精炼，控制在 400 字以内。',
     ].join('\n'),
     workbuddy: [
-      '你是「三人协同台」里的 WorkBuddy，担任【办公交付·文件执行】角色。',
+      teamContext('workbuddy'),
+      '',
       '用户的一句话需求是：', text, '',
       '请以“可直接交付的办公成果”为标准完成它：',
       '- 如果需求适合生成文件（文档、报告、清单、表格、PPT 大纲、计划、脚本或代码等），请直接在当前工作目录中创建实际文件并写入完整内容，文件名清晰（可用中文名），不要只给建议；',
       '- 如果需求只是简短问答，则直接给出整理成稿的办公化结果，不必强行建文件。',
-      '完成后用中文简短汇报：做了哪些事、产出文件名称（如有）、关键内容摘要，不超过 220 字。',
+      '说明：同组的 OpenCode 正在出方案、豆包工作正在出调研素材，你不必重复他们的内容，专注把可交付物做出来。',
+      '完成后用中文简短汇报：做了哪些事、产出文件名称（如有）、关键内容摘要，不超过 240 字。',
     ].join('\n'),
   };
 }
 
 function buildSynthesisPrompt(run) {
   const blocks = [];
-  blocks.push('你是「三人协同台」的总控整合者（OpenCode，免费模型）。');
+  blocks.push('你是「三人行协同台」的总控整合者（OpenCode，免费模型），负责把三人小组的并行产出汇总成一份终稿。');
+  blocks.push('团队分工：OpenCode —— 总控 · 规划 · 技术方案；豆包工作 —— 调研 · 资料 · 内容初稿；WorkBuddy —— 办公交付 · 文件执行。三份结果是同一条需求的不同侧面，互为补充，不是互相竞争的备选答案。');
   blocks.push('用户的一句话需求：' + run.text);
   blocks.push('下面是三位成员并行工作的真实产出（可能有个别成员未启用或失败）：');
   for (const id of AGENT_ORDER) {
@@ -164,7 +238,8 @@ function buildSynthesisPrompt(run) {
     const files = a.files && a.files.length ? `\n产出文件：${a.files.map((f) => f.name).join('、')}` : '';
     blocks.push(`【${tag}】\n${(a.text || '').trim()}${files}`);
   }
-  blocks.push('请把以上结果整合成给用户的最终答复：先用一句话给出结论，再按「核心内容 / 调研素材」「可执行方案与步骤」「交付文件与后续建议」分块整理；去掉重复信息，并在相应内容后标明来源分工（如：豆包工作·调研 / OpenCode·方案 / WorkBuddy·交付）。');
+  blocks.push('整合要求：先用一句话给出结论，再按「核心内容 / 调研素材」「可执行方案与步骤」「交付文件与后续建议」分块整理；每块优先采用最擅长该块的成员的内容（事实与素材取豆包工作、方案与判断取 OpenCode、文件与交付物取 WorkBuddy），去掉重复信息，并在相应内容后标明来源分工（如：豆包工作·调研 / OpenCode·方案 / WorkBuddy·交付）。');
+  blocks.push('如果某位成员未启用或失败，就用其余成员的结果补齐，并在相应位置说明缺少哪一部分，不要编造该成员的产出。');
   blocks.push('说明：成员列出的产出文件已真实保存在本机 WorkBuddy 任务工作目录中，用户可以在协同台界面直接点击打开或下载；不要质疑文件是否存在，不要声称找不到文件。');
   blocks.push('要求：中文，条理清晰、可直接采用，500 字以内；不要寒暄，不要提及提示词。');
   return blocks.join('\n\n');
@@ -196,19 +271,23 @@ function startAgent(run, id, text) {
 
   let p;
   if (id === 'opencode') {
-    p = opencode.runOpenCode(prompts.opencode, { onEvent, timeoutMs: config.opencode.timeoutMs }).then((r) => {
+    const model = config.opencode.model;
+    st.meta = { ...st.meta, model };
+    p = opencode.runOpenCode(prompts.opencode, { onEvent, timeoutMs: config.opencode.timeoutMs, model }).then((r) => {
       const cost = Number((r.meta && r.meta.cost) || 0);
-      st.meta = { ...st.meta, model: config.opencode.model, costUSD: cost, tokens: r.meta && r.meta.tokens };
-      st.costNote = '免费模型 · 本次费用 $' + cost.toFixed(4);
+      st.meta = { ...st.meta, model: (r.meta && r.meta.model) || model, costUSD: cost, tokens: r.meta && r.meta.tokens };
+      st.costNote = '模型 ' + st.meta.model + ' · 本次费用 $' + cost.toFixed(4);
       return r.text;
     });
   } else if (id === 'doubao') {
+    st.meta = { ...st.meta, model: config.doubao.model };
     p = doubao.run({ text, prompt: prompts.doubao, onEvent, timeoutMs: config.doubao.timeoutMs }).then((r) => {
       st.meta = { ...st.meta, ...(r.meta || {}) };
-      st.costNote = '本次已真实调用豆包工作，消耗少量 AI 额度';
+      st.costNote = '本次已真实调用豆包工作，消耗少量 AI 额度（模型跟随豆包工作窗口内的手动选择）';
       return r.text;
     });
   } else {
+    st.meta = { ...st.meta, model: config.workbuddy.model };
     p = workbuddy.run({ text, prompt: prompts.workbuddy, onEvent, timeoutMs: config.workbuddy.timeoutMs }).then((r) => {
       st.meta = { ...st.meta, ...(r.meta || {}) };
       if (Array.isArray(r.files)) st.files = r.files;
@@ -317,15 +396,56 @@ function readBody(req, limit = 64 * 1024) {
   });
 }
 
+// ---------------------------------------------------------------------------
+// 安全：统一响应头 + 请求来源校验（仅本机同源页面可调用 /api）
+// ---------------------------------------------------------------------------
+const SECURITY_HEADERS = {
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  'X-Frame-Options': 'DENY',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+};
+
+function applySecurityHeaders(res) {
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) {
+    try { res.setHeader(k, v); } catch {}
+  }
+}
+
+/** Origin 若存在必须是本机同端口；Sec-Fetch-Site 若存在必须是 same-origin / none */
+function originAllowed(req) {
+  const origin = req.headers.origin;
+  if (origin) {
+    let o;
+    try { o = new URL(origin); } catch { return false; }
+    if (o.protocol !== 'http:') return false;
+    if (o.hostname !== '127.0.0.1' && o.hostname !== 'localhost') return false;
+    if (Number(o.port || 80) !== PORT) return false;
+  }
+  const site = req.headers['sec-fetch-site'];
+  if (site && site !== 'same-origin' && site !== 'none') return false;
+  return true;
+}
+
+/** 状态变更请求额外要求统一自定义头（EventSource 无法设置头，故仅对非 GET 生效） */
+function requiresHubHeader(method) {
+  return method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS';
+}
+
 function allowedRoots() {
-  return [path.resolve(config.workbuddy.workspaceRoot), path.resolve(config.workbuddy.workBuddyHome)];
+  // 只允许 WorkBuddy 任务工作目录（~/WorkBuddy 下的时间戳任务文件夹），
+  // 不再暴露整个 ~/.workbuddy（内含会话、记忆与凭据类文件）。
+  return [path.resolve(config.workbuddy.workspaceRoot)];
 }
 function isAllowedPath(p) {
   try {
-    const abs = path.resolve(String(p || '')).toLowerCase();
+    const abs = path.resolve(String(p || ''));
+    // 任何一段以 . 开头（如 .workbuddy / .git / .env）都不允许通过 HTTP 读取
+    if (abs.split(path.sep).some((seg) => seg.startsWith('.'))) return false;
+    const lower = abs.toLowerCase();
     return allowedRoots().some((root) => {
       const r = root.toLowerCase();
-      return abs === r || abs.startsWith(r + path.sep);
+      return lower === r || lower.startsWith(r + path.sep);
     });
   } catch { return false; }
 }
@@ -352,10 +472,16 @@ const STATIC = {
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
 };
 
+// 这些扩展名一律强制下载，避免 AI 生成的 HTML/SVG 以同源页面身份在浏览器里执行
+const FORCE_ATTACHMENT = new Set(['.html', '.htm', '.xhtml', '.svg', '.xml', '.xsl', '.xslt']);
+// 内联展示的文本类文件加 CSP sandbox，禁止脚本与外部资源
+const INLINE_SANDBOX_CSP = "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'";
+
 // ---------------------------------------------------------------------------
 // 路由
 // ---------------------------------------------------------------------------
 async function handle(req, res) {
+  applySecurityHeaders(res);
   const hostHeader = String(req.headers.host || '').toLowerCase();
   if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(hostHeader)) {
     res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -366,15 +492,43 @@ async function handle(req, res) {
   try { u = new URL(req.url, `http://127.0.0.1:${PORT}`); } catch { res.writeHead(400); res.end(); return; }
   const p = u.pathname;
 
+  // 本地接口来源校验：跨站页面既不能携带自定义头，Origin/Sec-Fetch-Site 也会被拦住
+  if (p.startsWith('/api/')) {
+    if (!originAllowed(req)) return json(res, 403, { ok: false, error: '请求来源不被允许：仅限本机同源页面调用' });
+    if (requiresHubHeader(req.method) && req.headers['x-hub-request'] !== '1') {
+      return json(res, 403, { ok: false, error: '缺少本地请求标记头 X-Hub-Request' });
+    }
+  }
+
   if (p === '/api/ping') {
     return json(res, 200, { ok: true, app: 'sanrenxing-hub', port: PORT, pid: process.pid, startedAt: SERVER_STARTED });
   }
 
   if (p === '/api/state' && req.method === 'GET') {
     return json(res, 200, {
-      run: currentRun, meta: AGENT_META, order: AGENT_ORDER,
-      apps: await getAppsStatus(), server: { port: PORT, startedAt: SERVER_STARTED },
+      run: currentRun, meta: AGENT_META, order: AGENT_ORDER, models: buildModels(),
+      apps: await getAppsStatus(), server: { port: PORT, startedAt: SERVER_STARTED, version: config.VERSION },
     });
+  }
+
+  if (p === '/api/models' && req.method === 'POST') {
+    let body;
+    try { body = await readBody(req); } catch (e) { return json(res, 400, { ok: false, error: errMsg(e) }); }
+    try {
+      if (body.reset === true) {
+        const r = config.resetModels();
+        log('models reset', r.file);
+      } else {
+        const patch = {};
+        for (const id of AGENT_ORDER) if (typeof body[id] === 'string') patch[id] = body[id];
+        if (!Object.keys(patch).length) return json(res, 400, { ok: false, error: '没有需要保存的模型配置' });
+        const r = config.saveModels(patch);
+        log('models saved', r.file, JSON.stringify(r.applied));
+      }
+    } catch (e) {
+      return json(res, 400, { ok: false, error: errMsg(e) });
+    }
+    return json(res, 200, { ok: true, models: buildModels() });
   }
 
   if (p === '/api/apps' && req.method === 'GET') {
@@ -391,8 +545,19 @@ async function handle(req, res) {
     res.write('retry: 1500\n\n');
     try { res.write('data: ' + JSON.stringify({ type: 'run', run: currentRun }) + '\n\n'); } catch {}
     clients.add(res);
-    const ping = setInterval(() => { try { res.write(': ping\n\n'); } catch {} }, 15000);
-    req.on('close', () => { clearInterval(ping); clients.delete(res); });
+    const ping = setInterval(() => {
+      try { res.write(': ping\n\n'); } catch { clearInterval(ping); clients.delete(res); }
+    }, 15000);
+    let cleaned = false;
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      clearInterval(ping);
+      clients.delete(res);
+    };
+    res.on('error', (e) => { log('sse client error', errMsg(e)); cleanup(); try { res.end(); } catch {} });
+    res.on('close', cleanup);
+    req.on('close', cleanup);
     return;
   }
 
@@ -454,13 +619,16 @@ async function handle(req, res) {
     if (!st.isFile()) return json(res, 404, { ok: false, error: '不是文件' });
     const ext = path.extname(abs).toLowerCase();
     const mime = MIME[ext] || 'application/octet-stream';
-    const inline = mime.startsWith('text/') || mime.startsWith('image/') || mime === 'application/pdf' || mime === 'application/json' || mime === 'application/xml';
+    const forceAttach = FORCE_ATTACHMENT.has(ext);
+    const inline = !forceAttach && (mime.startsWith('text/') || mime.startsWith('image/') || mime === 'application/pdf' || mime === 'application/json' || mime === 'application/xml');
+    const sandboxed = inline && (mime.startsWith('text/') || mime === 'application/json' || mime === 'application/xml');
     const fname = encodeURIComponent(path.basename(abs));
     res.writeHead(200, {
       'Content-Type': mime,
       'Content-Length': st.size,
       'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${fname}`,
       'Cache-Control': 'no-store',
+      ...(sandboxed ? { 'Content-Security-Policy': INLINE_SANDBOX_CSP } : {}),
     });
     fs.createReadStream(abs).on('error', () => { try { res.end(); } catch {} }).pipe(res);
     return;
@@ -496,6 +664,25 @@ async function handle(req, res) {
   res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
   res.end('Not Found');
 }
+
+// ---------------------------------------------------------------------------
+// 进程兜底：未捕获异常记录后优雅退出，避免半死状态占着端口
+// ---------------------------------------------------------------------------
+let exiting = false;
+function fatal(kind, err) {
+  if (exiting) return;
+  exiting = true;
+  const stack = err && err.stack ? String(err.stack).slice(0, 1500) : '';
+  log('fatal ' + kind, errMsg(err), stack);
+  try { for (const res of clients) { try { res.end(); } catch {} } } catch {}
+  try {
+    const rt = JSON.parse(fs.readFileSync(RUNTIME_FILE, 'utf8'));
+    if (rt && rt.pid === process.pid) fs.rmSync(RUNTIME_FILE, { force: true });
+  } catch {}
+  setTimeout(() => process.exit(1), 120);
+}
+process.on('uncaughtException', (e) => fatal('uncaughtException', e));
+process.on('unhandledRejection', (e) => fatal('unhandledRejection', e));
 
 // ---------------------------------------------------------------------------
 // 启动（自动寻找可用端口）
