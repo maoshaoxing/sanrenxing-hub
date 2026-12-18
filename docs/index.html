@@ -3,477 +3,1319 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>三人行协同台 · 一句话，三个 AI 同时帮你干完一件事</title>
-  <meta name="description" content="三人行协同台把 OpenCode、豆包工作、WorkBuddy 拉进同一张工作台：一句话需求，三位 AI 并行开工，最后由 OpenCode 免费整合成可直接使用的答复和文件。Windows 一键安装，免费开源。">
+  <title>三人行协同台 · 一句话，三个 AI 同时开工</title>
+  <meta name="description" content="三人行协同台是 Windows 本地多 AI 协同台：一句话需求，同时派给本机 OpenCode、豆包工作、WorkBuddy 三个真实应用并行处理，最后由 OpenCode 整合成可采用的答复与文件。Node 24 零第三方依赖，仅监听 127.0.0.1。">
   <meta property="og:type" content="website">
   <meta property="og:title" content="三人行协同台 · 一句话，三个 AI 同时开工">
-  <meta property="og:description" content="Windows 一键安装 · 免费开源 · 本地运行。只装一个 AI 应用也能开工，三个都装体验完整并行。">
+  <meta property="og:description" content="Windows 10 / 11 本地运行 · 三个真实 AI 应用并行 · 零第三方依赖 · 模型可调 · MIT 开源。">
   <meta property="og:image" content="./screenshot.png">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%231e1b4b'/%3E%3Ccircle cx='21' cy='34' r='7' fill='%23818cf8'/%3E%3Ccircle cx='32' cy='26' r='7' fill='%2360a5fa'/%3E%3Ccircle cx='43' cy='34' r='7' fill='%2334d399'/%3E%3C/svg%3E">
+  <meta name="theme-color" content="#f7f8fb" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#070b14" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b1224'/%3E%3Ccircle cx='20' cy='36' r='6.5' fill='%23a5b4fc'/%3E%3Ccircle cx='32' cy='27' r='6.5' fill='%237dd3fc'/%3E%3Ccircle cx='44' cy='36' r='6.5' fill='%236ee7b7'/%3E%3C/svg%3E">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('srx-theme');
+        var theme = (saved === 'light' || saved === 'dark')
+          ? saved
+          : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.dataset.theme = theme;
+      } catch (e) {}
+      if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        document.documentElement.classList.add('js');
+      }
+    })();
+  </script>
   <style>
     :root {
-      --ink: #17213a;
-      --ink-2: #34405c;
-      --muted: #68738c;
-      --line: #e4e8f1;
-      --surface: #ffffff;
+      color-scheme: light;
+      --bg: #f7f8fb;
+      --panel: #ffffff;
+      --panel-2: #fbfcff;
+      --surface: rgba(255, 255, 255, .78);
+      --chip: rgba(15, 23, 42, .04);
+      --hover: rgba(15, 23, 42, .05);
+      --ink: #0f172a;
+      --ink-2: #334155;
+      --muted: #64748b;
+      --line: rgba(15, 23, 42, .09);
+      --line-strong: rgba(15, 23, 42, .16);
       --indigo: #4f46e5;
-      --blue: #2563eb;
-      --green: #0f9d6b;
-      --amber: #d97706;
+      --c-indigo: #4f46e5;
+      --c-blue: #1677ff;
+      --c-green: #0f9d6b;
+      --cs-indigo: rgba(79, 70, 229, .10);
+      --cs-blue: rgba(22, 119, 255, .10);
+      --cs-green: rgba(15, 157, 107, .10);
+      --g1: #4f46e5;
+      --g2: #2563eb;
+      --g3: #0f9d6b;
+      --orb-1: rgba(99, 102, 241, .20);
+      --orb-2: rgba(16, 185, 129, .14);
+      --orb-3: rgba(37, 99, 235, .10);
+      --dot: rgba(15, 23, 42, .10);
+      --nav-bg: rgba(247, 248, 251, .78);
+      --footer-bg: rgba(255, 255, 255, .42);
+      --shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 18px 48px rgba(15, 23, 42, .07);
+      --shadow-lg: 0 34px 90px rgba(15, 23, 42, .16), 0 3px 10px rgba(15, 23, 42, .05);
       --radius: 20px;
-      --shadow: 0 1px 2px rgba(23, 33, 58, .04), 0 18px 48px rgba(23, 33, 58, .08);
+      --nav-h: 68px;
     }
-    * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --bg: #070b14;
+        --panel: #0c1424;
+        --panel-2: #0a1120;
+        --surface: rgba(16, 26, 45, .72);
+        --chip: rgba(148, 163, 184, .08);
+        --hover: rgba(148, 163, 184, .09);
+        --ink: #eef2fb;
+        --ink-2: #c3cddf;
+        --muted: #8b98af;
+        --line: rgba(148, 163, 184, .14);
+        --line-strong: rgba(148, 163, 184, .24);
+        --indigo: #a5b4fc;
+        --c-indigo: #a5b4fc;
+        --c-blue: #7cc4ff;
+        --c-green: #6ee7b7;
+        --cs-indigo: rgba(129, 140, 248, .14);
+        --cs-blue: rgba(56, 189, 248, .13);
+        --cs-green: rgba(52, 211, 153, .13);
+        --g1: #a5b4fc;
+        --g2: #7dd3fc;
+        --g3: #6ee7b7;
+        --orb-1: rgba(79, 70, 229, .28);
+        --orb-2: rgba(16, 185, 129, .16);
+        --orb-3: rgba(37, 99, 235, .16);
+        --dot: rgba(148, 163, 184, .16);
+        --nav-bg: rgba(7, 11, 20, .76);
+        --footer-bg: rgba(8, 13, 24, .60);
+        --shadow: 0 1px 2px rgba(0, 0, 0, .30), 0 22px 56px rgba(0, 0, 0, .36);
+        --shadow-lg: 0 40px 100px rgba(0, 0, 0, .55), 0 4px 14px rgba(0, 0, 0, .35);
+      }
+    }
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #070b14;
+      --panel: #0c1424;
+      --panel-2: #0a1120;
+      --surface: rgba(16, 26, 45, .72);
+      --chip: rgba(148, 163, 184, .08);
+      --hover: rgba(148, 163, 184, .09);
+      --ink: #eef2fb;
+      --ink-2: #c3cddf;
+      --muted: #8b98af;
+      --line: rgba(148, 163, 184, .14);
+      --line-strong: rgba(148, 163, 184, .24);
+      --indigo: #a5b4fc;
+      --c-indigo: #a5b4fc;
+      --c-blue: #7cc4ff;
+      --c-green: #6ee7b7;
+      --cs-indigo: rgba(129, 140, 248, .14);
+      --cs-blue: rgba(56, 189, 248, .13);
+      --cs-green: rgba(52, 211, 153, .13);
+      --g1: #a5b4fc;
+      --g2: #7dd3fc;
+      --g3: #6ee7b7;
+      --orb-1: rgba(79, 70, 229, .28);
+      --orb-2: rgba(16, 185, 129, .16);
+      --orb-3: rgba(37, 99, 235, .16);
+      --dot: rgba(148, 163, 184, .16);
+      --nav-bg: rgba(7, 11, 20, .76);
+      --footer-bg: rgba(8, 13, 24, .60);
+      --shadow: 0 1px 2px rgba(0, 0, 0, .30), 0 22px 56px rgba(0, 0, 0, .36);
+      --shadow-lg: 0 40px 100px rgba(0, 0, 0, .55), 0 4px 14px rgba(0, 0, 0, .35);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: calc(var(--nav-h) + 18px); }
     body {
-      margin: 0; color: var(--ink); font-size: 15px; line-height: 1.7;
-      font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
-      background:
-        radial-gradient(900px 460px at 10% -8%, rgba(199, 210, 254, .58) 0%, rgba(199, 210, 254, 0) 65%),
-        radial-gradient(760px 420px at 96% -4%, rgba(167, 243, 208, .42) 0%, rgba(167, 243, 208, 0) 62%),
-        #f6f8fc;
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI",
+        "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+      font-size: 16px;
+      line-height: 1.65;
+      color: var(--ink);
+      background: var(--bg);
       -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
     }
+    img { display: block; max-width: 100%; }
     a { color: inherit; }
-    img { max-width: 100%; display: block; }
-    .wrap { width: min(1120px, calc(100% - 40px)); margin: 0 auto; }
-    .btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 22px; border-radius: 12px;
-      text-decoration: none; font-weight: 650; font-size: 15px; line-height: 1.4; border: 1px solid transparent; transition: transform .16s, box-shadow .16s, background .16s;
+    button { font: inherit; }
+    code, pre { font-family: "Cascadia Mono", SFMono-Regular, Consolas, "Liberation Mono", monospace; }
+    ::selection { background: rgba(99, 102, 241, .24); }
+    :focus-visible { outline: 2px solid var(--indigo); outline-offset: 3px; border-radius: 6px; }
+    .bg {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background:
+        radial-gradient(1100px 640px at 10% -12%, var(--orb-1) 0%, transparent 62%),
+        radial-gradient(900px 580px at 98% -6%, var(--orb-2) 0%, transparent 60%),
+        radial-gradient(900px 700px at 50% 112%, var(--orb-3) 0%, transparent 66%),
+        var(--bg);
     }
-    .btn-primary {
-      color: #fff; background: linear-gradient(135deg, #4f46e5 0%, #4338ca 48%, #2563eb 100%);
-      box-shadow: 0 10px 24px rgba(79, 70, 229, .28);
+    .bg::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+      background-size: 26px 26px;
+      opacity: .5;
+      -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, .35) 48%, transparent 82%);
+      mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, .35) 48%, transparent 82%);
     }
-    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 14px 30px rgba(79, 70, 229, .34); }
-    .btn-ghost { background: rgba(255, 255, 255, .86); border-color: var(--line); color: var(--ink-2); box-shadow: 0 1px 2px rgba(23, 33, 58, .04); }
-    .btn-ghost:hover { background: #fff; border-color: #cfd7e8; transform: translateY(-1px); }
-    .badge {
-      display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
-      color: #3f4b68; background: rgba(255, 255, 255, .78); border: 1px solid var(--line);
+    .shell { width: min(1160px, calc(100% - 48px)); margin-inline: auto; }
+    .skip {
+      position: absolute; left: 16px; top: -60px; z-index: 100;
+      padding: 10px 16px; border-radius: 10px; background: var(--ink); color: var(--bg);
+      text-decoration: none; font-size: 13px;
     }
-    .badge .dot { width: 7px; height: 7px; border-radius: 50%; background: #10b981; box-shadow: 0 0 0 3px rgba(16, 185, 129, .15); }
+    .skip:focus { top: 12px; }
 
-    /* 导航 */
-    .nav {
-      position: sticky; top: 0; z-index: 20; background: rgba(247, 248, 252, .82); backdrop-filter: blur(14px);
-      border-bottom: 1px solid rgba(228, 232, 241, .8);
+    /* ---------- 导航 ---------- */
+    .site-nav {
+      position: sticky; top: 0; z-index: 50;
+      background: var(--nav-bg);
+      -webkit-backdrop-filter: blur(18px);
+      backdrop-filter: blur(18px);
+      border-bottom: 1px solid transparent;
+      transition: border-color .25s, box-shadow .25s;
     }
-    .nav-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 62px; }
-    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 700; font-size: 16px; letter-spacing: .3px; white-space: nowrap; }
+    .site-nav.is-scrolled { border-bottom-color: var(--line); box-shadow: 0 12px 34px rgba(2, 8, 23, .06); }
+    .nav-inner { height: var(--nav-h); display: flex; align-items: center; gap: 18px; }
+    .brand { display: flex; align-items: center; gap: 11px; text-decoration: none; white-space: nowrap; font-weight: 750; font-size: 16px; letter-spacing: -.01em; }
     .brand-mark {
-      width: 34px; height: 34px; border-radius: 11px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; gap: 3px;
-      background: linear-gradient(140deg, #1e1b4b 0%, #312e81 58%, #1d4ed8 130%); box-shadow: 0 5px 12px rgba(49, 46, 129, .25);
+      width: 36px; height: 36px; border-radius: 11px; flex: none;
+      display: grid; place-items: center;
+      background: linear-gradient(145deg, #171a3a 0%, #262a63 58%, #1e40af 130%);
+      box-shadow: 0 6px 16px rgba(49, 46, 129, .28), inset 0 1px 0 rgba(255, 255, 255, .16);
     }
-    .brand-mark span { width: 6px; height: 6px; border-radius: 50%; display: block; }
-    .brand-mark span:nth-child(1) { background: #a5b4fc; transform: translateY(2px); }
-    .brand-mark span:nth-child(2) { background: #7dd3fc; transform: translateY(-2px); }
-    .brand-mark span:nth-child(3) { background: #6ee7b7; transform: translateY(2px); }
-    .nav-links { display: flex; align-items: center; gap: 22px; font-size: 13.5px; color: #56617a; }
-    .nav-links a { text-decoration: none; }
-    .nav-links a:hover { color: var(--indigo); }
-    .nav-cta { padding: 7px 14px; border-radius: 9px; background: var(--ink); color: #fff !important; font-weight: 600; font-size: 13px; }
+    .brand-mark svg { width: 22px; height: 22px; }
+    .brand-sub { display: block; font-size: 9.5px; font-weight: 500; letter-spacing: .14em; color: var(--muted); text-transform: uppercase; line-height: 1; margin-top: 2px; }
+    .nav-links { display: flex; align-items: center; gap: 2px; margin-left: auto; font-size: 13px; }
+    .nav-links a { padding: 8px 10px; border-radius: 8px; text-decoration: none; color: var(--ink-2); transition: background .18s, color .18s; }
+    .nav-links a:hover { color: var(--ink); background: var(--hover); }
+    .nav-actions { display: flex; align-items: center; gap: 8px; }
+    .icon-btn {
+      width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center;
+      border: 1px solid var(--line); background: var(--surface); color: var(--ink-2);
+      cursor: pointer; transition: background .18s, border-color .18s, color .18s;
+    }
+    .icon-btn:hover { background: var(--hover); border-color: var(--line-strong); color: var(--ink); }
+    .icon-btn svg { width: 17px; height: 17px; }
+    .moon-icon { display: none; }
+    html[data-theme="dark"] .sun-icon { display: none; }
+    html[data-theme="dark"] .moon-icon { display: block; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 44px; padding: 0 20px; border-radius: 11px;
+      font-size: 14px; font-weight: 650; line-height: 1.3; text-decoration: none;
+      border: 1px solid transparent; cursor: pointer;
+      transition: transform .18s, box-shadow .18s, background .18s, border-color .18s;
+    }
+    .btn svg { flex: none; }
+    .btn-primary {
+      color: #fff;
+      background: linear-gradient(135deg, #4f46e5 0%, #4338ca 52%, #2563eb 100%);
+      box-shadow: 0 10px 26px rgba(79, 70, 229, .30);
+    }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 16px 34px rgba(79, 70, 229, .38); }
+    .btn-secondary { color: var(--ink-2); background: var(--surface); border-color: var(--line-strong); }
+    .btn-secondary:hover { transform: translateY(-1px); background: var(--hover); color: var(--ink); }
+    .btn-sm { min-height: 36px; padding: 0 14px; font-size: 12.5px; border-radius: 9px; }
+    .nav-download { min-height: 36px; padding: 0 14px; font-size: 12.5px; border-radius: 9px; }
 
-    /* Hero */
-    .hero { padding: 58px 0 30px; }
-    .hero-grid { display: grid; grid-template-columns: 1.02fr .98fr; align-items: center; gap: 46px; }
-    .hero h1 { margin: 16px 0 14px; font-size: clamp(28px, 3vw, 42px); line-height: 1.22; letter-spacing: -1px; font-weight: 800; }
-    .hero h1 em { font-style: normal; background: linear-gradient(100deg, #4f46e5, #2563eb 55%, #0f9d6b); -webkit-background-clip: text; background-clip: text; color: transparent; }
-    .hero .lead { margin: 0; color: #4d5873; font-size: 16.5px; line-height: 1.8; max-width: 540px; }
-    .hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 11px; margin-top: 24px; }
-    .hero-meta { margin: 10px 0 0; font-size: 12.5px; color: #7c879e; }
-    .hero-extra { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 14px; font-size: 12.5px; color: #7a859c; }
-    .hero-extra a { color: #4f5d7a; text-decoration: underline; text-decoration-color: #c8d0e0; text-underline-offset: 3px; }
+    /* ---------- 首屏 ---------- */
+    .hero { padding: 78px 0 54px; }
+    .hero-grid { display: grid; grid-template-columns: 1.04fr .96fr; gap: 54px; align-items: center; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 12px; border-radius: 999px;
+      border: 1px solid var(--line); background: var(--surface);
+      font-size: 12px; font-weight: 550; color: var(--ink-2);
+    }
+    .badge .live { width: 7px; height: 7px; border-radius: 50%; background: #10b981; box-shadow: 0 0 0 3px rgba(16, 185, 129, .16); }
+    .hero h1 {
+      margin: 22px 0 20px;
+      font-size: clamp(38px, 5.1vw, 62px);
+      line-height: 1.08;
+      letter-spacing: -.038em;
+      font-weight: 790;
+    }
+    .grad {
+      background: linear-gradient(108deg, var(--g1) 0%, var(--g2) 52%, var(--g3) 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .hero .lead { margin: 0; max-width: 560px; font-size: 16.5px; line-height: 1.82; color: var(--ink-2); }
+    .hero .lead b { font-weight: 680; color: var(--ink); }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+    .hero-meta { margin: 12px 0 0; font-size: 11.5px; color: var(--muted); letter-spacing: .01em; }
+    .hero-extra { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; font-size: 12px; }
+    .hero-extra a { color: var(--ink-2); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
     .hero-extra a:hover { color: var(--indigo); }
-    .hero-note { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
-    .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 8px; background: rgba(255, 255, 255, .72); border: 1px solid var(--line); font-size: 12px; color: #56617a; }
-
-    .shot-wrap { position: relative; }
-    .shot-wrap::before { content: ""; position: absolute; inset: 12% 8% -6% 8%; background: linear-gradient(135deg, rgba(99, 102, 241, .34), rgba(16, 185, 129, .24)); filter: blur(46px); border-radius: 40px; z-index: 0; }
-    .window {
-      position: relative; z-index: 1; border-radius: 16px; overflow: hidden; background: #fff; border: 1px solid rgba(226, 231, 242, .95);
-      box-shadow: 0 26px 70px rgba(30, 41, 90, .16), 0 2px 6px rgba(30, 41, 90, .06);
+    .hero-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 18px; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 9px; border-radius: 7px;
+      background: var(--chip); border: 1px solid var(--line);
+      font-size: 11.5px; color: var(--ink-2);
     }
-    .window-bar { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 13px; background: #f8f9fc; border-bottom: 1px solid #edf0f6; }
-    .window-dots { display: flex; gap: 5px; }
-    .window-dots i { width: 8px; height: 8px; border-radius: 50%; background: #d8deea; display: block; }
-    .window-dots i:nth-child(1) { background: #f5a3a3; }
-    .window-dots i:nth-child(2) { background: #f5d08a; }
-    .window-dots i:nth-child(3) { background: #9ddcb8; }
-    .window-url { flex: 1; text-align: center; font-size: 11px; color: #7f8aa1; background: #eef1f7; border-radius: 6px; padding: 2px 10px; max-width: 240px; margin: 0 auto; }
-    .window-shot { aspect-ratio: 1460 / 1180; overflow: hidden; background: #f4f6fb; }
-    .window-shot img { width: 100%; height: 100%; object-fit: cover; object-position: top center; }
+    .chip::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: #10b981; }
+    .hero-warn { margin: 13px 0 0; font-size: 11px; color: var(--muted); line-height: 1.7; }
+    .hero-warn b { color: var(--ink-2); font-weight: 600; }
 
-    /* 信任条 */
-    .trust { padding: 18px 0 6px; }
-    .trust-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-    .trust-item { display: flex; align-items: center; gap: 9px; padding: 11px 13px; border-radius: 12px; background: rgba(255, 255, 255, .7); border: 1px solid var(--line); font-size: 12.5px; color: #4b5670; font-weight: 500; }
-    .trust-item svg { flex-shrink: 0; color: var(--indigo); }
-
-    /* 通用 section */
-    section.block { padding: 62px 0 0; }
-    .sec-head { max-width: 680px; margin-bottom: 26px; }
-    .kicker { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 700; letter-spacing: .7px; color: var(--indigo); text-transform: uppercase; }
-    .sec-head h2 { margin: 8px 0 8px; font-size: clamp(25px, 3vw, 34px); line-height: 1.3; letter-spacing: -.4px; font-weight: 800; }
-    .sec-head p { margin: 0; color: var(--muted); font-size: 15px; }
-
-    /* 成员卡 */
-    .members { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-    .member { position: relative; overflow: hidden; padding: 22px 20px 20px; border-radius: 18px; background: rgba(255, 255, 255, .92); border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(23, 33, 58, .03); }
-    .member::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--accent); }
-    .member-top { display: flex; align-items: center; gap: 11px; margin-bottom: 10px; }
-    .member-avatar { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-weight: 800; font-size: 13px; color: var(--accent); background: var(--soft); border: 1px solid color-mix(in srgb, var(--accent) 16%, #fff); flex-shrink: 0; }
-    .member-avatar.mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 11px; letter-spacing: -.3px; }
-    .member h3 { margin: 0; font-size: 17px; line-height: 1.4; }
-    .member .role { margin: 1px 0 0; color: var(--muted); font-size: 12.5px; }
-    .member p { margin: 8px 0 14px; color: #505c76; font-size: 13.5px; line-height: 1.75; }
-    .price-tag { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 7px; font-size: 12px; font-weight: 600; }
-    .price-tag.free { background: #eaf8f2; color: #0b7a54; }
-    .price-tag.paid { background: #fff3e6; color: #b45309; }
-
-    /* 新对话提示 + 步骤 */
-    .callout {
-      display: flex; align-items: flex-start; gap: 14px; padding: 18px 20px; border-radius: 16px;
-      background: linear-gradient(135deg, #eef2ff 0%, #ffffff 55%, #ecfdf5 100%); border: 1px solid #dfe7f6;
+    .hero-visual { position: relative; }
+    .hero-visual::before {
+      content: ""; position: absolute; inset: 9% 5% -2% 5%;
+      border-radius: 38px;
+      background: linear-gradient(140deg, rgba(99, 102, 241, .38), rgba(37, 99, 235, .18) 52%, rgba(16, 185, 129, .30));
+      filter: blur(52px);
+      z-index: 0;
     }
-    .callout-icon { width: 38px; height: 38px; border-radius: 11px; background: #fff; border: 1px solid #e0e7f6; display: grid; place-items: center; flex-shrink: 0; color: var(--indigo); }
-    .callout h3 { margin: 0 0 3px; font-size: 16px; }
-    .callout p { margin: 0; color: #58647e; font-size: 13.5px; line-height: 1.75; }
-    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 16px; }
-    .step { padding: 20px; border-radius: 16px; background: rgba(255, 255, 255, .82); border: 1px solid var(--line); }
-    .step-num { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: #eef2ff; color: #4338ca; font-weight: 800; font-size: 13px; margin-bottom: 10px; }
-    .step h3 { margin: 0 0 5px; font-size: 15.5px; }
-    .step p { margin: 0; color: #5b6780; font-size: 13.2px; line-height: 1.75; }
-    .step code, .callout code, .faq code, .cost-note code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; background: #eef2f8; color: #33415c; padding: 1px 5px; border-radius: 5px; }
+    .console {
+      position: relative; z-index: 1;
+      border: 1px solid var(--line-strong); border-radius: 18px;
+      background: var(--panel); box-shadow: var(--shadow-lg);
+      overflow: hidden;
+    }
+    .console-top {
+      height: 42px; display: flex; align-items: center; gap: 10px;
+      padding: 0 14px; background: var(--panel-2); border-bottom: 1px solid var(--line);
+    }
+    .dots { display: flex; gap: 5px; }
+    .dots i { width: 8px; height: 8px; border-radius: 50%; background: #f5a3a3; display: block; }
+    .dots i:nth-child(2) { background: #f5d08a; }
+    .dots i:nth-child(3) { background: #9ddcb8; }
+    .console-url {
+      margin-inline: auto; padding: 4px 10px; border-radius: 6px;
+      background: var(--chip); color: var(--muted);
+      font-family: "Cascadia Mono", Consolas, monospace; font-size: 10px;
+    }
+    .console-live { display: flex; align-items: center; gap: 5px; font-size: 10px; color: var(--c-green); white-space: nowrap; }
+    .console-live i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 3px rgba(16, 185, 129, .15); }
+    .console-main { display: grid; gap: 10px; padding: 15px; background: linear-gradient(180deg, var(--panel) 0%, var(--panel-2) 100%); }
+    .prompt-box { padding: 12px 13px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); }
+    .prompt-label { font-size: 9px; font-weight: 700; letter-spacing: .14em; color: var(--indigo); text-transform: uppercase; }
+    .prompt-box p { margin: 6px 0 10px; font-size: 12px; line-height: 1.65; color: var(--ink-2); }
+    .prompt-foot { display: flex; align-items: center; gap: 6px; font-size: 9.5px; color: var(--muted); }
+    .kbd {
+      padding: 1px 5px; border: 1px solid var(--line-strong); border-radius: 4px;
+      background: var(--panel-2); font-family: "Cascadia Mono", Consolas, monospace; font-size: 9px;
+    }
+    .prompt-tools { margin-left: auto; }
+    .agent-mini {
+      position: relative; overflow: hidden;
+      padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px;
+      background: var(--surface);
+    }
+    .agent-mini::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 2px; background: var(--c); }
+    .agent-mini-head { display: flex; align-items: center; gap: 7px; font-size: 11px; }
+    .mini-ic {
+      width: 20px; height: 20px; border-radius: 6px; flex: none;
+      display: grid; place-items: center;
+      background: var(--cs); color: var(--c);
+      font-family: "Cascadia Mono", Consolas, monospace; font-size: 8.5px; font-weight: 700;
+    }
+    .mini-status { display: flex; align-items: center; gap: 4px; margin-left: auto; font-size: 9px; color: var(--c-green); }
+    .mini-status::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+    .mini-lines { display: grid; gap: 4px; margin: 7px 0; }
+    .mini-lines i { position: relative; overflow: hidden; display: block; height: 4px; border-radius: 99px; background: var(--line-strong); }
+    .mini-lines i::after {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55), transparent);
+      transform: translateX(-100%);
+      animation: shimmer 3.6s ease-in-out infinite;
+    }
+    .mini-lines i:nth-child(2)::after { animation-delay: .35s; }
+    .mini-lines i:nth-child(3)::after { animation-delay: .7s; }
+    .mini-foot { display: flex; justify-content: space-between; gap: 8px; font-size: 9px; color: var(--muted); }
+    .mini-cost { color: var(--c-green); }
+    .synth-bar {
+      display: flex; align-items: center; gap: 7px;
+      padding: 9px 11px; border: 1px dashed rgba(99, 102, 241, .36); border-radius: 10px;
+      background: linear-gradient(120deg, rgba(99, 102, 241, .08), rgba(16, 185, 129, .07));
+      font-size: 10px; color: var(--ink-2);
+    }
+    .synth-star { color: var(--indigo); font-size: 12px; line-height: 1; }
+    .synth-bar b { font-size: 10.5px; }
+    .synth-btn { margin-left: auto; padding: 3px 8px; border-radius: 5px; background: var(--ink); color: var(--bg); font-size: 9px; white-space: nowrap; }
+    .console-caption { padding: 7px; border-top: 1px solid var(--line); background: var(--panel-2); text-align: center; font-size: 9.5px; color: var(--muted); }
 
-    /* 费用 */
-    .cost-card { border-radius: 18px; background: rgba(255, 255, 255, .92); border: 1px solid var(--line); overflow: hidden; }
-    .table-scroll { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; min-width: 680px; font-size: 13.5px; }
-    th, td { padding: 13px 16px; text-align: left; border-bottom: 1px solid #eef1f7; vertical-align: top; line-height: 1.65; }
-    th { background: #f8f9fd; color: #58647e; font-size: 12px; font-weight: 700; white-space: nowrap; }
-    td:first-child { font-weight: 700; white-space: nowrap; }
-    tr:last-child td { border-bottom: 0; }
-    .cost-note { display: flex; align-items: flex-start; gap: 9px; margin-top: 12px; padding: 12px 15px; border-radius: 12px; background: #fffaf2; border: 1px solid #f6e2c2; color: #76582b; font-size: 12.5px; line-height: 1.75; }
-    .cost-note svg { flex-shrink: 0; margin-top: 3px; color: #d97706; }
+    .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 11px; padding: 0 0 4px; }
+    .fact {
+      display: flex; align-items: flex-start; gap: 10px;
+      padding: 13px 15px; border: 1px solid var(--line); border-radius: 12px;
+      background: var(--surface); font-size: 12.5px; color: var(--ink-2); line-height: 1.5;
+    }
+    .fact svg { width: 16px; height: 16px; flex: none; margin-top: 2px; color: var(--indigo); }
 
-    /* FAQ */
-    .faq { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; align-items: start; }
-    .faq details { border-radius: 14px; background: rgba(255, 255, 255, .86); border: 1px solid var(--line); padding: 0 16px; }
-    .faq summary { list-style: none; cursor: pointer; padding: 14px 0; font-weight: 650; font-size: 14px; color: #2d3854; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    /* ---------- 通用区块 ---------- */
+    .section { padding-top: 96px; }
+    .section-head { max-width: 740px; margin-bottom: 38px; }
+    .kicker {
+      display: inline-flex; align-items: center; gap: 9px;
+      font-family: "Cascadia Mono", Consolas, monospace;
+      font-size: 11px; font-weight: 600; letter-spacing: .14em;
+      color: var(--indigo); text-transform: uppercase;
+    }
+    .kicker::before { content: ""; width: 22px; height: 1px; background: currentColor; opacity: .65; }
+    .section-head h2 {
+      margin: 13px 0 12px;
+      font-size: clamp(27px, 3.3vw, 40px);
+      line-height: 1.18; letter-spacing: -.03em; font-weight: 770;
+    }
+    .section-head p { margin: 0; max-width: 660px; font-size: 15.5px; line-height: 1.8; color: var(--muted); }
+
+    /* ---------- 协作流程 ---------- */
+    .flow {
+      display: grid; grid-template-columns: 1fr 40px 1.35fr 40px 1fr; align-items: center; gap: 10px;
+      padding: 20px; border: 1px solid var(--line); border-radius: 20px;
+      background: var(--surface); box-shadow: var(--shadow); margin-bottom: 18px;
+    }
+    .flow-node {
+      min-height: 108px; display: grid; align-content: center; gap: 4px;
+      padding: 15px 16px; border: 1px solid var(--line); border-radius: 13px;
+      background: var(--panel-2);
+    }
+    .flow-node b { font-size: 15px; line-height: 1.4; }
+    .flow-node span:not(.flow-kicker) { font-size: 11.5px; line-height: 1.6; color: var(--muted); }
+    .flow-kicker { font-family: "Cascadia Mono", Consolas, monospace; font-size: 9px; letter-spacing: .14em; color: var(--indigo); }
+    .flow-agents { display: grid; gap: 6px; }
+    .flow-agent {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 11px; border: 1px solid var(--line); border-radius: 9px;
+      background: var(--panel); font-size: 12px; font-weight: 600;
+    }
+    .flow-agent i { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--c); box-shadow: 0 0 0 3px var(--cs); }
+    .flow-agent small { margin-left: auto; font-size: 10px; font-weight: 400; color: var(--muted); }
+    .flow-arrow { display: grid; place-items: center; color: var(--muted); }
+    .flow-arrow svg { width: 22px; height: 22px; }
+    .tone-indigo { --c: var(--c-indigo); --cs: var(--cs-indigo); }
+    .tone-blue { --c: var(--c-blue); --cs: var(--cs-blue); }
+    .tone-green { --c: var(--c-green); --cs: var(--cs-green); }
+
+    .members { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .member {
+      position: relative; overflow: hidden; display: flex; flex-direction: column;
+      padding: 23px; border: 1px solid var(--line); border-radius: 18px;
+      background: var(--surface); box-shadow: 0 1px 2px rgba(15, 23, 42, .03);
+      transition: transform .22s, border-color .22s, box-shadow .22s;
+    }
+    .member::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, var(--c), transparent 76%); }
+    .member:hover { transform: translateY(-4px); border-color: var(--line-strong); box-shadow: var(--shadow); }
+    .member-top { display: flex; align-items: center; gap: 12px; margin-bottom: 13px; }
+    .avatar {
+      width: 44px; height: 44px; border-radius: 12px; flex: none;
+      display: grid; place-items: center;
+      background: var(--cs); color: var(--c); border: 1px solid var(--cs);
+      font-weight: 800; font-size: 13px;
+    }
+    .avatar.mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 11px; letter-spacing: -.4px; }
+    .member h3 { margin: 0; font-size: 17px; line-height: 1.35; }
+    .role { margin: 1px 0 0; font-size: 11.5px; color: var(--muted); }
+    .member-desc { margin: 0 0 13px; font-size: 13px; line-height: 1.75; color: var(--ink-2); }
+    .member ul { display: grid; gap: 6px; margin: 0 0 16px; padding: 0; list-style: none; font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+    .member li { display: flex; gap: 7px; }
+    .member li::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--c); margin-top: 8px; flex: none; }
+    .member-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+    .tag {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 7px; border-radius: 5px;
+      background: var(--chip); border: 1px solid transparent;
+      font-size: 10.5px; color: var(--ink-2);
+    }
+    .tag.free { background: var(--cs-green); color: var(--c-green); }
+    .tag.paid { background: rgba(217, 119, 6, .12); color: #b45309; }
+    html[data-theme="dark"] .tag.paid { color: #fbbf24; }
+    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tag.paid { color: #fbbf24; } }
+    .tag.mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 10px; }
+
+    /* ---------- 特性 ---------- */
+    .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; }
+    .feature {
+      padding: 22px; border: 1px solid var(--line); border-radius: 16px;
+      background: var(--surface); transition: transform .22s, border-color .22s, background .22s;
+    }
+    .feature:hover { transform: translateY(-3px); border-color: var(--line-strong); background: var(--panel); }
+    .feature-ic {
+      width: 40px; height: 40px; margin-bottom: 14px;
+      display: grid; place-items: center; border-radius: 11px;
+      background: var(--cs-indigo); color: var(--indigo); border: 1px solid var(--line);
+    }
+    .feature-ic svg { width: 19px; height: 19px; }
+    .feature h3 { margin: 0 0 6px; font-size: 15.5px; line-height: 1.4; }
+    .feature p { margin: 0; font-size: 13px; line-height: 1.75; color: var(--muted); }
+    .feature .tag { margin-top: 13px; font-family: "Cascadia Mono", Consolas, monospace; font-size: 9.5px; }
+
+    /* ---------- 工作原理 ---------- */
+    .how-grid { display: grid; grid-template-columns: .92fr 1.08fr; gap: 34px; align-items: start; }
+    .shot-frame { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--panel); box-shadow: var(--shadow); }
+    .shot-bar { display: flex; align-items: center; gap: 9px; height: 34px; padding: 0 12px; border-bottom: 1px solid var(--line); background: var(--panel-2); }
+    .shot-bar .dots i { width: 7px; height: 7px; }
+    .shot-url { margin-inline: auto; font-family: "Cascadia Mono", Consolas, monospace; font-size: 9.5px; color: var(--muted); }
+    .shot-frame img { width: 100%; height: auto; }
+    .shot-caption { margin: 10px 0 0; font-size: 11.5px; line-height: 1.7; color: var(--muted); }
+    .timeline { display: grid; }
+    .tl-item { position: relative; padding: 0 0 23px 45px; }
+    .tl-item:last-child { padding-bottom: 0; }
+    .tl-item::before { content: ""; position: absolute; left: 15px; top: 33px; bottom: 0; width: 1px; background: var(--line); }
+    .tl-item:last-child::before { display: none; }
+    .tl-num {
+      position: absolute; left: 0; top: 0;
+      width: 31px; height: 31px; display: grid; place-items: center;
+      border: 1px solid var(--line-strong); border-radius: 9px;
+      background: var(--panel); color: var(--indigo);
+      font-family: "Cascadia Mono", Consolas, monospace; font-size: 11px; font-weight: 700;
+    }
+    .tl-item h3 { margin: 3px 0 4px; font-size: 15px; line-height: 1.45; }
+    .tl-item p { margin: 0; font-size: 13px; line-height: 1.75; color: var(--muted); }
+    .inline-code {
+      padding: 1px 5px; border-radius: 4px;
+      background: var(--chip); border: 1px solid var(--line);
+      font-family: "Cascadia Mono", Consolas, monospace; font-size: 11px; color: var(--ink-2);
+      overflow-wrap: anywhere;
+    }
+
+    /* ---------- 模型设置 ---------- */
+    .models-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+    .models-layout > * { min-width: 0; }
+    .model-list { display: grid; gap: 9px; min-width: 0; }
+    .model-row {
+      display: grid; grid-template-columns: 105px minmax(0, 1fr) auto; gap: 12px; align-items: center;
+      min-width: 0; padding: 13px 15px; border: 1px solid var(--line); border-radius: 12px;
+      background: var(--surface);
+    }
+    .model-name { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 650; }
+    .model-name i { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--c); box-shadow: 0 0 0 3px var(--cs); }
+    .model-code {
+      width: fit-content; max-width: 100%; padding: 3px 7px; border-radius: 5px;
+      background: var(--chip); color: var(--ink-2);
+      font-family: "Cascadia Mono", Consolas, monospace; font-size: 10.5px;
+      overflow-wrap: anywhere;
+    }
+    .model-note { font-size: 10.5px; color: var(--muted); text-align: right; white-space: nowrap; }
+    .model-tips { display: grid; gap: 9px; margin-top: 16px; font-size: 12.5px; line-height: 1.7; color: var(--muted); }
+    .model-tips div { display: flex; gap: 8px; }
+    .model-tips svg { width: 14px; height: 14px; flex: none; margin-top: 3px; color: var(--indigo); }
+    .code-card { min-width: 0; max-width: 100%; border: 1px solid rgba(148, 163, 184, .22); border-radius: 14px; overflow: hidden; background: #0b1220; box-shadow: var(--shadow); }
+    .code-head { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-bottom: 1px solid rgba(148, 163, 184, .16); background: #0d1628; }
+    .code-head .dots i { width: 7px; height: 7px; }
+    .code-file { margin-left: auto; font-family: "Cascadia Mono", Consolas, monospace; font-size: 10px; color: #7f8da4; }
+    .copy-btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 8px; border: 1px solid rgba(148, 163, 184, .24); border-radius: 6px;
+      background: rgba(148, 163, 184, .08); color: #c3cddf;
+      font-size: 10px; cursor: pointer; transition: background .18s, border-color .18s;
+    }
+    .copy-btn:hover { background: rgba(148, 163, 184, .16); border-color: rgba(148, 163, 184, .38); }
+    .copy-btn:disabled { cursor: default; color: #6ee7b7; }
+    .code-card pre { max-width: 100%; margin: 0; padding: 16px; overflow-x: auto; font-size: 12px; line-height: 1.8; color: #dbe4f5; }
+    .tok-k { color: #a5b4fc; }
+    .tok-s { color: #6ee7b7; }
+    .tok-p { color: #7f8da4; }
+    .env-line { margin: 12px 0 0; font-size: 11px; line-height: 1.7; color: var(--muted); }
+    .env-line code { color: var(--ink-2); }
+
+    /* ---------- 快速开始 ---------- */
+    .start-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; }
+    .start-step { padding: 21px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+    .start-step .num { width: 28px; height: 28px; display: grid; place-items: center; margin-bottom: 11px; border-radius: 8px; background: var(--cs-indigo); color: var(--indigo); font-family: "Cascadia Mono", Consolas, monospace; font-size: 12px; font-weight: 700; }
+    .start-step h3 { margin: 0 0 5px; font-size: 15px; }
+    .start-step p { margin: 0; font-size: 12.5px; line-height: 1.75; color: var(--muted); }
+    .downloads { display: grid; grid-template-columns: 1.06fr .94fr; gap: 13px; margin-top: 14px; }
+    .dl {
+      position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 8px;
+      padding: 23px; border: 1px solid var(--line); border-radius: 18px;
+      background: var(--surface);
+    }
+    .dl.primary { border-color: rgba(99, 102, 241, .34); background: linear-gradient(150deg, var(--panel) 0%, var(--panel-2) 100%); box-shadow: var(--shadow); }
+    .dl.primary::after { content: ""; position: absolute; width: 220px; height: 220px; right: -90px; top: -110px; border-radius: 50%; background: radial-gradient(circle, rgba(99, 102, 241, .22), transparent 68%); pointer-events: none; }
+    .dl-badge { align-self: flex-start; padding: 3px 8px; border-radius: 5px; background: var(--cs-indigo); color: var(--indigo); font-size: 10px; font-weight: 650; letter-spacing: .04em; }
+    .dl h3 { margin: 0; font-size: 18px; line-height: 1.4; }
+    .dl p { margin: 0; font-size: 12.5px; line-height: 1.75; color: var(--muted); }
+    .dl-meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 10.5px; color: var(--muted); }
+    .dl-meta span { padding: 2px 7px; border-radius: 5px; background: var(--chip); }
+    .dl .btn { margin-top: 10px; align-self: flex-start; }
+    .dl-links { margin: 2px 0 0; font-size: 11.5px; color: var(--muted); }
+    .dl-links a { color: var(--ink-2); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+    .dl-links a:hover { color: var(--indigo); }
+    .req { margin-top: 14px; padding: 19px 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+    .req-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; justify-content: space-between; }
+    .req-head b { font-size: 14px; }
+    .req-head span { font-size: 11.5px; color: var(--muted); }
+    .req-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+    .req-item { padding: 11px 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); font-size: 12.5px; }
+    .req-item b { display: block; font-size: 13px; }
+    .req-item a { display: inline-block; margin-top: 3px; font-size: 11px; color: var(--indigo); text-decoration: none; }
+    .req-item a:hover { text-decoration: underline; }
+    .start-note { display: flex; gap: 8px; margin: 13px 0 0; padding: 11px 14px; border: 1px solid rgba(217, 119, 6, .24); border-radius: 10px; background: rgba(217, 119, 6, .07); font-size: 11.5px; line-height: 1.7; color: var(--muted); }
+    .start-note svg { width: 15px; height: 15px; flex: none; margin-top: 2px; color: #d97706; }
+    .start-note b { color: var(--ink-2); }
+
+    /* ---------- FAQ ---------- */
+    .faq { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 12px; align-items: start; }
+    .faq details { padding: 0 15px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+    .faq summary {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 14px 0; list-style: none; cursor: pointer;
+      font-size: 13.5px; font-weight: 650; color: var(--ink-2);
+    }
     .faq summary::-webkit-details-marker { display: none; }
-    .faq summary::after { content: "+"; font-size: 18px; font-weight: 400; color: #8a95ab; line-height: 1; flex-shrink: 0; }
+    .faq summary::after { content: "+"; flex: none; font-size: 17px; font-weight: 400; line-height: 1; color: var(--muted); }
     .faq details[open] summary::after { content: "−"; }
-    .faq details p { margin: 0 0 14px; color: #5d6982; font-size: 13.2px; line-height: 1.78; }
-    .faq details p + p { margin-top: -6px; }
+    .faq details p { margin: 0 0 14px; font-size: 12.8px; line-height: 1.78; color: var(--muted); }
+    .faq details p + p { margin-top: -7px; }
 
-    /* 支持 */
-    .support { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-    .support-card { padding: 20px; border-radius: 16px; background: rgba(255, 255, 255, .9); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 7px; }
-    .support-card .ic { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: #eef2ff; color: var(--indigo); margin-bottom: 3px; }
-    .support-card h3 { margin: 0; font-size: 15.5px; }
-    .support-card p { margin: 0 0 6px; color: #5d6982; font-size: 13px; line-height: 1.72; flex: 1; }
-    .support-card a.link { font-size: 13px; font-weight: 600; color: var(--indigo); text-decoration: none; }
-    .support-card a.link:hover { text-decoration: underline; }
-
-    /* 底部 */
-    footer { margin-top: 58px; border-top: 1px solid var(--line); background: rgba(255, 255, 255, .55); }
-    .foot-inner { padding: 26px 0 34px; color: #7d889f; font-size: 12.5px; line-height: 1.8; }
-    .foot-inner strong { color: #4d5972; }
-    .foot-links { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-bottom: 10px; }
-    .foot-links a { color: #56627c; text-decoration: none; }
-    .foot-links a:hover { color: var(--indigo); }
-
-    @media (max-width: 960px) {
-      .hero { padding-top: 36px; }
-      .hero-grid { grid-template-columns: 1fr; gap: 30px; }
-      .hero .lead { max-width: none; }
-      .trust-grid { grid-template-columns: repeat(2, 1fr); }
-      .members, .steps, .support { grid-template-columns: 1fr; }
-      .faq { grid-template-columns: 1fr; }
+    /* ---------- 支持 ---------- */
+    .support { display: grid; grid-template-columns: repeat(3, 1fr); gap: 11px; }
+    .support a {
+      display: flex; align-items: center; gap: 12px;
+      padding: 17px; border: 1px solid var(--line); border-radius: 14px;
+      background: var(--surface); text-decoration: none;
+      transition: transform .2s, border-color .2s, background .2s;
     }
-    @media (max-width: 720px) {
-      .wrap { width: min(100% - 28px, 1120px); }
-      .nav-links a:not(.nav-cta) { display: none; }
-      .hero h1 { font-size: 28px; }
+    .support a:hover { transform: translateY(-2px); border-color: var(--line-strong); background: var(--panel); }
+    .support svg { width: 19px; height: 19px; flex: none; color: var(--indigo); }
+    .support b { display: block; font-size: 13.5px; }
+    .support span { display: block; margin-top: 1px; font-size: 11px; color: var(--muted); }
+
+    /* ---------- 页脚 ---------- */
+    footer { margin-top: 96px; border-top: 1px solid var(--line); background: var(--footer-bg); }
+    .foot-main { display: grid; grid-template-columns: 1.5fr repeat(3, .7fr); gap: 28px; padding: 44px 0 34px; }
+    .foot-brand .brand { margin-bottom: 12px; }
+    .foot-brand p { margin: 0; max-width: 340px; font-size: 12px; line-height: 1.8; color: var(--muted); }
+    .foot-col h4 { margin: 4px 0 10px; font-family: "Cascadia Mono", Consolas, monospace; font-size: 10px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+    .foot-col a { display: block; padding: 3px 0; font-size: 12.5px; color: var(--ink-2); text-decoration: none; }
+    .foot-col a:hover { color: var(--indigo); }
+    .disclaimer { padding: 18px 0 24px; border-top: 1px solid var(--line); font-size: 11px; line-height: 1.85; color: var(--muted); }
+    .disclaimer b { color: var(--ink-2); }
+    .foot-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 18px; padding: 16px 0 30px; border-top: 1px solid var(--line); font-size: 10.5px; color: var(--muted); }
+    .foot-bottom a { text-decoration: none; }
+    .foot-bottom a:hover { color: var(--indigo); }
+
+    /* ---------- 滚动进入 ---------- */
+    .js .reveal {
+      opacity: 0;
+      transform: translateY(18px);
+      transition: opacity .72s cubic-bezier(.22, .61, .36, 1), transform .72s cubic-bezier(.22, .61, .36, 1);
+      transition-delay: calc(var(--i, 0) * 70ms);
+    }
+    .js .reveal.is-in { opacity: 1; transform: none; }
+
+    @keyframes shimmer {
+      0% { transform: translateX(-100%); }
+      55%, 100% { transform: translateX(100%); }
+    }
+
+    /* ---------- 响应式 ---------- */
+    @media (max-width: 1080px) {
+      .nav-links { gap: 0; font-size: 12.5px; }
+      .nav-links a { padding: 8px 8px; }
+      .hero-grid { gap: 38px; }
+      .flow { grid-template-columns: 1fr 30px 1.3fr 30px 1fr; padding: 16px; }
+    }
+    @media (max-width: 960px) {
+      .nav-links { display: none; }
+      .nav-actions { margin-left: auto; }
+      .hero { padding-top: 52px; }
+      .hero-grid { grid-template-columns: 1fr; gap: 38px; }
+      .hero-visual { max-width: 600px; width: 100%; margin-inline: auto; }
+      .hero .lead { max-width: 640px; }
+      .facts { grid-template-columns: repeat(2, 1fr); }
+      .features { grid-template-columns: repeat(2, 1fr); }
+      .how-grid { grid-template-columns: 1fr; }
+      .shot-frame { max-width: 620px; }
+      .models-layout { grid-template-columns: minmax(0, 1fr); }
+      .downloads { grid-template-columns: 1fr; }
+      .foot-main { grid-template-columns: 1.4fr repeat(3, .8fr); gap: 20px; }
+    }
+    @media (max-width: 820px) {
+      .members, .start-steps, .support { grid-template-columns: 1fr; }
+      .flow { grid-template-columns: 1fr; gap: 8px; }
+      .flow-arrow svg { transform: rotate(90deg); }
+      .flow-node { min-height: 0; }
+      .req-grid { grid-template-columns: 1fr; }
+      .faq { grid-template-columns: 1fr; }
+      .foot-main { grid-template-columns: 1fr 1fr; }
+      .foot-brand { grid-column: 1 / -1; }
+      .section { padding-top: 76px; }
+    }
+    @media (max-width: 640px) {
+      .shell { width: calc(100% - 32px); }
+      .hero { padding: 40px 0 42px; }
+      .hero h1 { font-size: clamp(32px, 9.4vw, 42px); letter-spacing: -.03em; }
       .hero .lead { font-size: 15px; }
-      .btn { width: 100%; }
-      .hero-actions { align-items: stretch; }
+      .hero-actions { flex-direction: column; align-items: stretch; }
       .hero-actions .btn { width: 100%; }
-      .trust-grid { grid-template-columns: 1fr; }
-      section.block { padding-top: 46px; }
-      .window-shot { aspect-ratio: 1460 / 1260; }
-      .callout { padding: 16px; }
+      .facts, .features { grid-template-columns: 1fr; }
+      .fact { padding: 12px 14px; }
+      .console-main { padding: 12px; gap: 8px; }
+      .prompt-box p { font-size: 11.5px; }
+      .model-row { grid-template-columns: 1fr auto; gap: 7px 10px; }
+      .model-code { grid-column: 1 / -1; }
+      .model-note { text-align: left; }
+      .section { padding-top: 66px; }
+      .section-head { margin-bottom: 28px; }
+      .section-head h2 { font-size: 28px; }
+      .brand-sub { display: none; }
+      .nav-actions .icon-btn { width: 36px; height: 36px; }
+      .nav-download { padding: 0 11px; }
+      .dl .btn { width: 100%; }
+      .foot-main { grid-template-columns: 1fr 1fr; gap: 22px 16px; }
+    }
+    @media (max-width: 380px) {
+      .nav-download span { display: none; }
+      .nav-download { width: 36px; padding: 0; }
+      .nav-download svg { margin: 0; }
     }
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
-      *, *::before, *::after { transition-duration: .001ms !important; }
+      *, *::before, *::after {
+        animation-duration: .001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .001ms !important;
+      }
+      .js .reveal { opacity: 1; transform: none; }
     }
   </style>
 </head>
 <body>
+<div class="bg" aria-hidden="true"></div>
+<a class="skip" href="#main">跳到主要内容</a>
 
-<nav class="nav">
-  <div class="wrap nav-inner">
-    <a class="brand" href="#top">
-      <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
-      <span>三人行协同台</span>
+<nav class="site-nav" aria-label="主导航">
+  <div class="shell nav-inner">
+    <a class="brand" href="#top" aria-label="三人行协同台首页">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none"><circle cx="9" cy="18.5" r="4.1" fill="#a5b4fc"/><circle cx="16" cy="12.5" r="4.1" fill="#7dd3fc"/><circle cx="23" cy="18.5" r="4.1" fill="#6ee7b7"/></svg>
+      </span>
+      <span>三人行协同台<span class="brand-sub">SanRenXing Hub</span></span>
     </a>
     <div class="nav-links">
-      <a href="#members">成员分工</a>
-      <a href="#start">三步开始</a>
-      <a href="#cost">费用透明</a>
+      <a href="#members">三位成员</a>
+      <a href="#features">核心特性</a>
+      <a href="#how">工作原理</a>
+      <a href="#models">模型设置</a>
+      <a href="#start">快速开始</a>
       <a href="#faq">常见问题</a>
-      <a class="nav-cta" href="https://github.com/maoshaoxing/sanrenxing-hub/releases/download/v1.1.0/sanrenxing-hub-v1.1.0-win64-setup.exe">下载安装</a>
+    </div>
+    <div class="nav-actions">
+      <button class="icon-btn" type="button" data-theme-toggle aria-label="切换深浅色" title="切换深浅色">
+        <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"></path></svg>
+        <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 15.2A8.6 8.6 0 0 1 8.8 3.5 8.6 8.6 0 1 0 20.5 15.2Z"></path></svg>
+      </button>
+      <a class="icon-btn" href="https://github.com/maoshaoxing/sanrenxing-hub" target="_blank" rel="noopener" aria-label="打开 GitHub 仓库" title="GitHub 仓库">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2.17c-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.72.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.02 1.76 2.69 1.25 3.35.95.1-.74.4-1.25.72-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.7 5.39-5.26 5.68.41.35.77 1.05.77 2.12v3.15c0 .31.21.68.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+      </a>
+      <a class="btn btn-primary nav-download" href="#start">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M4 20h16"></path></svg>
+        <span>下载</span>
+      </a>
     </div>
   </div>
 </nav>
 
-<header class="hero" id="top">
-  <div class="wrap hero-grid">
-    <div>
-      <span class="badge"><span class="dot"></span> Windows 10 / 11 · 本地运行 · MIT 开源</span>
-      <h1>一句话，<br><em>三个 AI</em> 同时帮你干完一件事</h1>
-      <p class="lead">三人行协同台把 <b>OpenCode</b>、<b>豆包工作</b>、<b>WorkBuddy</b> 拉进同一张工作台：你只说一句需求，它们按分工并行开工，最后合成一份能直接采用的答复和可下载文件。</p>
-      <div class="hero-actions">
-        <a class="btn btn-primary" href="https://github.com/maoshaoxing/sanrenxing-hub/releases/download/v1.1.0/sanrenxing-hub-v1.1.0-win64-setup.exe">
-          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M4 20h16"></path></svg>
-          下载 Windows 一键安装版
-        </a>
-        <a class="btn btn-ghost" href="https://github.com/maoshaoxing/sanrenxing-hub" target="_blank" rel="noopener">
-          <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2.17c-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.72.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.02 1.76 2.69 1.25 3.35.95.1-.74.4-1.25.72-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.7 5.39-5.26 5.68.41.35.77 1.05.77 2.12v3.15c0 .31.21.68.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
-          去 GitHub 看看
-        </a>
-      </div>
-      <p class="hero-meta">v1.1.0 · Windows x64 · 约 30 MB · 已内置 Node.js，无需另装环境</p>
-      <div class="hero-extra">
-        <a href="https://github.com/maoshaoxing/sanrenxing-hub/releases/download/v1.1.0/sanrenxing-hub-v1.1.0-win64.zip">下载便携版 ZIP</a>
-        <a href="https://github.com/maoshaoxing/sanrenxing-hub/releases/latest" target="_blank" rel="noopener">查看所有版本</a>
-        <a href="https://github.com/maoshaoxing/sanrenxing-hub#readme" target="_blank" rel="noopener">阅读完整说明</a>
-      </div>
-      <div class="hero-note">
-        <span class="chip">✓ 取消勾选即不调用、不扣费</span>
-        <span class="chip">✓ 只监听本机 127.0.0.1</span>
-        <span class="chip">✓ 只装一个 AI 应用也能用</span>
-      </div>
-      <p class="hero-meta" style="margin-top:14px">安装包未做商业代码签名，Windows 可能提示「未知发布者」；如出现 SmartScreen 提示，请选择「更多信息 → 仍要运行」。确认文件来自本仓库 Releases 即可。</p>
-    </div>
-    <div class="shot-wrap">
-      <div class="window">
-        <div class="window-bar" aria-hidden="true">
-          <span class="window-dots"><i></i><i></i><i></i></span>
-          <span class="window-url">127.0.0.1 · 本地运行</span>
-          <span style="width:38px"></span>
-        </div>
-        <div class="window-shot">
-          <img src="./screenshot.png" alt="三人行协同台界面截图：一句话需求、三张成员结果卡片与 OpenCode 最终整合" width="1460" height="1376">
-        </div>
-      </div>
-    </div>
-  </div>
-</header>
-
-<div class="trust">
-  <div class="wrap trust-grid">
-    <div class="trust-item"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 7v5c0 5 3.4 8 8 9 4.6-1 8-4 8-9V7l-8-4Z"></path><path d="m9 12 2 2 4-4"></path></svg>本地运行，不上传数据</div>
-    <div class="trust-item"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M5 8h14M5 16h14"></path></svg>已内置 Node.js，双击即装</div>
-    <div class="trust-item"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"></path><path d="M8 10h8M8 14h5"></path></svg>三个应用真实执行，不模拟不伪造</div>
-    <div class="trust-item"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>额度透明，可随时取消任一成员</div>
-  </div>
-</div>
-
-<section class="block" id="members">
-  <div class="wrap">
-    <div class="sec-head">
-      <span class="kicker">三位成员，各展所长</span>
-      <h2>不是三个聊天框，是三种不同的工作能力</h2>
-      <p>同一句需求按角色拆给三个真实应用并行处理；每个成员做什么、花不花钱，都写在明面上。</p>
-    </div>
-    <div class="members">
-      <article class="member" style="--accent:#4f46e5;--soft:#eef2ff">
-        <div class="member-top">
-          <div class="member-avatar mono">&lt;/&gt;</div>
-          <div><h3>OpenCode</h3><p class="role">总控 · 规划 · 技术方案</p></div>
-        </div>
-        <p>负责拆解需求、给出可执行的步骤与技术建议，并在最后把其他成员的结果汇总成一份结构清晰的最终答复。</p>
-        <span class="price-tag free">免费模型 · 实测费用 $0</span>
-      </article>
-      <article class="member" style="--accent:#1677ff;--soft:#e8f3ff">
-        <div class="member-top">
-          <div class="member-avatar">豆</div>
-          <div><h3>豆包工作</h3><p class="role">调研 · 资料 · 内容初稿</p></div>
-        </div>
-        <p>通过官方桌面客户端整理资料、补充事实与要点，产出内容初稿或调研素材。每次勾选派发都会真实调用一次。</p>
-        <span class="price-tag paid">每次派发消耗少量 AI 额度</span>
-      </article>
-      <article class="member" style="--accent:#0f9d6b;--soft:#e7f8f1">
-        <div class="member-top">
-          <div class="member-avatar">WB</div>
-          <div><h3>WorkBuddy</h3><p class="role">办公交付 · 文件执行</p></div>
-        </div>
-        <p>把需求落成真实文件：文档、清单、表格、PPT 大纲等，保存到本机 WorkBuddy 任务目录，在卡片里可直接打开或定位。</p>
-        <span class="price-tag free">默认免费模型 hy4flash-free</span>
-      </article>
-    </div>
-  </div>
-</section>
-
-<section class="block" id="start">
-  <div class="wrap">
-    <div class="sec-head">
-      <span class="kicker">三步开始用</span>
-      <h2>下载、安装、说一句话</h2>
-      <p>不用配环境，不用改代码。下面这些步骤加起来通常不超过两分钟。</p>
-    </div>
-    <div class="steps">
-      <article class="step">
-        <div class="step-num">1</div>
-        <h3>双击安装包</h3>
-        <p>下载 <b>sanrenxing-hub-v1.1.0-win64-setup.exe</b> 并双击安装。默认装到当前用户目录，不需要管理员权限，也不需要另装 Node.js；桌面上会出现「三人行协同台」。</p>
-      </article>
-      <article class="step">
-        <div class="step-num">2</div>
-        <h3>打开你已有的 AI 应用</h3>
-        <p>协同台会自动识别已安装的 OpenCode、豆包工作和 WorkBuddy，并只勾选可用的成员。<b>不必三个全装</b>：至少一个可用就能开工；缺哪个，页面会给出官方下载入口，装好后点「重新检测」即可。</p>
-      </article>
-      <article class="step">
-        <div class="step-num">3</div>
-        <h3>说一句话，等结果</h3>
-        <p>在输入框写清人数、预算、时间或交付格式，按 <b>Enter</b> 开工。成员完成后点「让 OpenCode 整合结果」，可一键复制最终答复，或直接打开成员产出的真实文件。</p>
-      </article>
-    </div>
-
-    <div class="callout" style="margin-top:16px">
-      <div class="callout-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></div>
+<main id="main">
+  <header class="hero" id="top">
+    <div class="shell hero-grid">
       <div>
-        <h3>「新对话」在哪里？</h3>
-        <p>界面右上角有一个 <b>「新对话」</b> 按钮：点一下清空当前结果区、回到空白状态，不会删除 WorkBuddy 已生成的文件。其实每次在输入框写下新需求并派发，本身就是一轮全新的任务。想看工具调用、阶段计时和费用明细，点结果区右上角的 <b>「执行细节」</b> 即可。</p>
+        <span class="badge"><span class="live" aria-hidden="true"></span> Windows 10 / 11 · 本地运行 · MIT 开源</span>
+        <h1>一句话，<br><span class="grad">三个 AI</span> 同时开工</h1>
+        <p class="lead">三人行协同台把 <b>OpenCode</b>、<b>豆包工作</b>、<b>WorkBuddy</b> 接进同一张本地工作台。一句话需求，三位成员按分工并行处理，最后由 OpenCode 汇总成一份可采用的答复与真实文件。</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="https://github.com/maoshaoxing/sanrenxing-hub/releases/download/v1.1.0/sanrenxing-hub-v1.1.0-win64-setup.exe">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M4 20h16"></path></svg>
+            下载 Windows 安装版
+          </a>
+          <a class="btn btn-secondary" href="https://github.com/maoshaoxing/sanrenxing-hub" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2.17c-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.72.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.02 1.76 2.69 1.25 3.35.95.1-.74.4-1.25.72-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.7 5.39-5.26 5.68.41.35.77 1.05.77 2.12v3.15c0 .31.21.68.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+            查看源码
+          </a>
+        </div>
+        <p class="hero-meta">v1.1.0 · Windows x64 · 约 30 MB · 已内置 Node.js，无需另装环境</p>
+        <div class="hero-extra">
+          <a href="https://github.com/maoshaoxing/sanrenxing-hub/releases/download/v1.1.0/sanrenxing-hub-v1.1.0-win64.zip">下载便携版 ZIP</a>
+          <a href="https://github.com/maoshaoxing/sanrenxing-hub/releases/latest" target="_blank" rel="noopener">查看所有版本</a>
+          <a href="https://github.com/maoshaoxing/sanrenxing-hub#readme" target="_blank" rel="noopener">阅读完整说明</a>
+        </div>
+        <div class="hero-chips">
+          <span class="chip">取消勾选即不调用</span>
+          <span class="chip">仅监听 127.0.0.1</span>
+          <span class="chip">只装一个也能用</span>
+        </div>
+        <p class="hero-warn"><b>安装提示：</b>安装包未做商业代码签名，Windows 可能提示「未知发布者」。确认文件来自本仓库 Releases 后，可选择「更多信息 → 仍要运行」。</p>
+      </div>
+
+      <div class="hero-visual reveal" style="--i:1">
+        <div class="console" role="img" aria-label="工作台结构示意：输入一句话需求后，OpenCode、豆包工作、WorkBuddy 三张成员卡片并行执行，最后由 OpenCode 整合结果。">
+          <div class="console-top">
+            <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="console-url">127.0.0.1:8765</span>
+            <span class="console-live"><i aria-hidden="true"></i>3 / 3 就绪</span>
+          </div>
+          <div class="console-main">
+            <div class="prompt-box">
+              <span class="prompt-label">一句话需求</span>
+              <p>周五下午茶团建，8 人、预算 300 元，帮我出采购清单、活动安排和一份准备文件。</p>
+              <div class="prompt-foot"><span class="kbd">Enter</span> 开工<span class="prompt-tools">语音 · 成员开关</span></div>
+            </div>
+            <div class="agent-mini" style="--c: var(--c-indigo); --cs: var(--cs-indigo)">
+              <div class="agent-mini-head"><span class="mini-ic" aria-hidden="true">&lt;/&gt;</span><b>OpenCode</b><span class="mini-status">已完成</span></div>
+              <div class="mini-lines" aria-hidden="true"><i style="width: 92%"></i><i style="width: 76%"></i><i style="width: 58%"></i></div>
+              <div class="mini-foot"><span>总控 · 规划 · 技术方案</span><span class="mini-cost">免费 $0</span></div>
+            </div>
+            <div class="agent-mini" style="--c: var(--c-blue); --cs: var(--cs-blue)">
+              <div class="agent-mini-head"><span class="mini-ic" aria-hidden="true">豆</span><b>豆包工作</b><span class="mini-status">已完成</span></div>
+              <div class="mini-lines" aria-hidden="true"><i style="width: 86%"></i><i style="width: 94%"></i><i style="width: 63%"></i></div>
+              <div class="mini-foot"><span>调研 · 资料 · 内容初稿</span><span>消耗 AI 额度</span></div>
+            </div>
+            <div class="agent-mini" style="--c: var(--c-green); --cs: var(--cs-green)">
+              <div class="agent-mini-head"><span class="mini-ic" aria-hidden="true">WB</span><b>WorkBuddy</b><span class="mini-status">已完成</span></div>
+              <div class="mini-lines" aria-hidden="true"><i style="width: 72%"></i><i style="width: 88%"></i><i style="width: 46%"></i></div>
+              <div class="mini-foot"><span>办公交付 · 真实文件</span><span class="mini-cost">hy4flash-free</span></div>
+            </div>
+            <div class="synth-bar"><span class="synth-star" aria-hidden="true">✦</span><b>最终整合</b><span>OpenCode 汇总三位成员结果</span><span class="synth-btn">一键复制</span></div>
+          </div>
+          <div class="console-caption">工作台结构示意 · 非真实截图</div>
+        </div>
       </div>
     </div>
-  </div>
-</section>
 
-<section class="block" id="cost">
-  <div class="wrap">
-    <div class="sec-head">
-      <span class="kicker">费用透明</span>
-      <h2>先看明白花不花钱，再决定怎么用</h2>
-      <p>协同台不绕过任何官方计费；只调度你本机已经登录的官方应用。取消勾选某个成员，它就完全不会被调用。</p>
-    </div>
-    <div class="cost-card">
-      <div class="table-scroll">
-        <table>
-          <thead>
-            <tr><th>成员</th><th>分工</th><th>真实执行方式</th><th>费用 / 额度</th></tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>OpenCode</td>
-              <td>总控规划、技术方案、最终整合</td>
-              <td>调用 OpenCode 桌面版自带 CLI，使用免费模型</td>
-              <td><span class="price-tag free">免费 · 实测 $0</span></td>
-            </tr>
-            <tr>
-              <td>豆包工作</td>
-              <td>资料调研、内容初稿</td>
-              <td>驱动本机已登录的豆包工作桌面客户端，新建任务、输入并抓取真实回复</td>
-              <td><span class="price-tag paid">每次派发消耗少量 AI 额度</span></td>
-            </tr>
-            <tr>
-              <td>WorkBuddy</td>
-              <td>办公交付、生成真实文件</td>
-              <td>通过本地网关执行任务；正式任务开始前切到免费模型 <code>hy4flash-free</code>，并从界面收集新建或修改的文件</td>
-              <td><span class="price-tag free">默认免费模型 · 不扣积分</span></td>
-            </tr>
-          </tbody>
-        </table>
+    <div class="shell" style="margin-top: 46px">
+      <div class="facts reveal">
+        <div class="fact">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 7v5c0 5 3.4 8 8 9 4.6-1 8-4 8-9V7l-8-4Z"></path><path d="m9 12 2 2 4-4"></path></svg>
+          本地运行，结果与日志留在本机
+        </div>
+        <div class="fact">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>
+          仅监听 127.0.0.1，并校验 Host
+        </div>
+        <div class="fact">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"></path><path d="m4.4 7.6 7.6 4.3 7.6-4.3M12 12v9"></path></svg>
+          Node.js 24 原生能力，零第三方依赖
+        </div>
+        <div class="fact">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H4z"></path><path d="M8 20h8M12 16v4"></path><path d="m8 10 2 2 4-4"></path></svg>
+          三个应用真实执行，不模拟不伪造
+        </div>
       </div>
     </div>
-    <div class="cost-note">
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"></circle><path d="M12 11v5.5"></path><path d="M12 7.6v.2"></path></svg>
-      <div>豆包工作没有绕过额度或刷取的做法：额度不足、未登录或限流时，错误会直接显示在对应卡片上。若 WorkBuddy 当时没有活跃任务，协同台可能先在界面发一条极短的种子消息（「开始工作」）来新建任务，这条消息发生在切换免费模型之前，可能按 WorkBuddy 当时的默认模型计费。最终额度与积分以各官方账户账单为准。</div>
-    </div>
-  </div>
-</section>
+  </header>
 
-<section class="block" id="faq">
-  <div class="wrap">
-    <div class="sec-head">
-      <span class="kicker">常见问题</span>
-      <h2>下载前你可能想知道的几件事</h2>
-    </div>
-    <div class="faq">
-      <details open>
-        <summary>必须同时安装三个 AI 应用吗？</summary>
-        <p>不用。至少安装并登录其中一个就能开工：只装 OpenCode 可以做规划与整合；只装 WorkBuddy 可以产出办公文件；只装豆包工作可以做调研初稿（整合功能需要 OpenCode）。三个都装则体验完整三人并行。协同台会自动识别未安装的应用并取消勾选，不会空调用。</p>
-      </details>
-      <details>
-        <summary>为什么打开时提示某个应用「需重启」？</summary>
-        <p>如果豆包工作或 WorkBuddy 已经手动打开，但没有带上协同台需要的本地调试参数，就会出现这个提示。请从系统托盘完全退出该应用，然后点击右上角状态里的「重新检测」，或直接重新派发，协同台会自动带参数启动它。</p>
-      </details>
-      <details>
-        <summary>支持 macOS 或 Linux 吗？</summary>
-        <p>目前仅支持 Windows 10 / 11（x64）。协同台依赖 Windows 桌面客户端、本地调试端口和资源管理器定位等功能，其他系统暂未适配。</p>
-      </details>
-      <details>
-        <summary>安装时提示「未知发布者」或 SmartScreen 拦截？</summary>
-        <p>项目是个人开源作品，安装包没有购买商业代码签名证书。确认你是从本页或 GitHub Releases 下载的文件后，可在 Windows 提示中选择「更多信息 → 仍要运行」。源码完全公开，也可以在本地自行运行 <code>npm run installer</code> 构建。</p>
-      </details>
-      <details>
-        <summary>我的数据会被上传吗？</summary>
-        <p>协同台服务只监听本机 <code>127.0.0.1</code>，没有账号系统，也没有遥测统计；不会读取或上传你的 Cookie、密钥或聊天记录。它只负责驱动你本机已登录的官方应用，数据与云端交互由这些官方应用按各自规则完成。</p>
-      </details>
-      <details>
-        <summary>怎么更新或卸载？</summary>
-        <p>更新：下载新版安装包直接覆盖安装即可。卸载：打开 Windows「设置 → 应用 → 已安装的应用」，找到「三人行协同台」选择卸载；本地结果与配置保存在 <code>%LOCALAPPDATA%\\sanrenxing-hub</code>，如不再需要可在关闭协同台后手动删除。</p>
-      </details>
-    </div>
-  </div>
-</section>
+  <section class="section" id="members">
+    <div class="shell">
+      <div class="section-head reveal">
+        <span class="kicker">01 · 三位成员</span>
+        <h2>不是三个聊天框，是三种工作能力</h2>
+        <p>同一句需求按角色拆给三个真实应用并行处理。谁负责规划、谁负责调研、谁负责交付文件，以及各自会怎样计费，都写在明面上。</p>
+      </div>
 
-<section class="block" id="support">
-  <div class="wrap">
-    <div class="sec-head">
-      <span class="kicker">支持这个项目</span>
-      <h2>觉得有用？帮它走得更远</h2>
-      <p>项目以 MIT 协议开源，持续维护和适配新版本需要时间。你的 Star、反馈和分享，都是最实在的支持。</p>
+      <div class="flow reveal">
+        <div class="flow-node">
+          <span class="flow-kicker">INPUT</span>
+          <b>一句话需求</b>
+          <span>写清人数、预算、时间与交付格式</span>
+        </div>
+        <div class="flow-arrow" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h19"></path><path d="m15 6 6 6-6 6"></path></svg>
+        </div>
+        <div class="flow-agents">
+          <div class="flow-agent tone-indigo"><i aria-hidden="true"></i>OpenCode<small>规划 · 技术方案</small></div>
+          <div class="flow-agent tone-blue"><i aria-hidden="true"></i>豆包工作<small>调研 · 内容初稿</small></div>
+          <div class="flow-agent tone-green"><i aria-hidden="true"></i>WorkBuddy<small>办公交付 · 文件</small></div>
+        </div>
+        <div class="flow-arrow" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h19"></path><path d="m15 6 6 6-6 6"></path></svg>
+        </div>
+        <div class="flow-node">
+          <span class="flow-kicker">OUTPUT</span>
+          <b>答复 + 真实文件</b>
+          <span>由 OpenCode 整合，可直接复制或打开</span>
+        </div>
+      </div>
+
+      <div class="members">
+        <article class="member tone-indigo reveal" style="--i: 0">
+          <div class="member-top">
+            <div class="avatar mono" aria-hidden="true">&lt;/&gt;</div>
+            <div><h3>OpenCode</h3><p class="role">总控 · 规划 · 技术方案</p></div>
+          </div>
+          <p class="member-desc">拆解需求、给出可执行步骤与技术建议，并在最后把另外两位成员的结果汇总成结构清晰的最终答复。</p>
+          <ul>
+            <li>调用桌面版自带 CLI，解析 NDJSON 事件流</li>
+            <li>只负责文字与整合，不创建交付文件</li>
+          </ul>
+          <div class="member-tags">
+            <span class="tag mono">默认免费模型</span>
+            <span class="tag free">实测费用 $0</span>
+          </div>
+        </article>
+
+        <article class="member tone-blue reveal" style="--i: 1">
+          <div class="member-top">
+            <div class="avatar" aria-hidden="true">豆</div>
+            <div><h3>豆包工作</h3><p class="role">调研 · 资料 · 内容初稿</p></div>
+          </div>
+          <p class="member-desc">驱动本机已登录的豆包工作客户端：新建任务、写入指令、点击发送，再从消息列表抓取真实回复。</p>
+          <ul>
+            <li>通过本地 CDP 调试端口操作真实界面</li>
+            <li>每次勾选派发都会真实调用一次</li>
+          </ul>
+          <div class="member-tags">
+            <span class="tag paid">消耗 AI 额度</span>
+            <span class="tag">取消勾选即不调用</span>
+          </div>
+        </article>
+
+        <article class="member tone-green reveal" style="--i: 2">
+          <div class="member-top">
+            <div class="avatar" aria-hidden="true">WB</div>
+            <div><h3>WorkBuddy</h3><p class="role">办公交付 · 文件执行</p></div>
+          </div>
+          <p class="member-desc">连接 WorkBuddy 任务会话的本地 ACP 网关，把需求落成真实文件，并在卡片里直接打开或定位。</p>
+          <ul>
+            <li>正式任务前切到免费模型，再开始执行</li>
+            <li>交付文件只列出本轮新建或修改的真实文件</li>
+          </ul>
+          <div class="member-tags">
+            <span class="tag mono">hy4flash-free</span>
+            <span class="tag free">默认不扣积分</span>
+          </div>
+        </article>
+      </div>
     </div>
-    <div class="support">
-      <article class="support-card">
-        <div class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="m12 2.6 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3-5.8 3 1.1-6.5L2.6 9.4l6.5-.9L12 2.6Z"/></svg></div>
-        <h3>给项目点个 Star</h3>
-        <p>让更多人看到这个本地多 AI 协同工具，也方便你后续收到新版本更新。</p>
-        <a class="link" href="https://github.com/maoshaoxing/sanrenxing-hub" target="_blank" rel="noopener">前往 GitHub 仓库 →</a>
-      </article>
-      <article class="support-card">
-        <div class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8Z"></path><path d="M8 11h8M8 15h5"></path></svg></div>
-        <h3>反馈问题与建议</h3>
-        <p>遇到应用改版导致按钮找不到、想接入新应用，或对界面有改进建议，欢迎在 Issues 里告诉我。</p>
-        <a class="link" href="https://github.com/maoshaoxing/sanrenxing-hub/issues" target="_blank" rel="noopener">提交 Issue / 查看已知问题 →</a>
-      </article>
-      <!-- 维护者：拿到爱发电 / 赞赏码 / 公开联系邮箱后，可把下方链接替换为赞助入口 -->
-      <article class="support-card">
-        <div class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7.5-4.6-9.2-9.2A5.3 5.3 0 0 1 12 6.3a5.3 5.3 0 0 1 9.2 5.5C19.5 16.4 12 21 12 21Z"></path></svg></div>
-        <h3>赞助与广告合作</h3>
-        <p>如果这个项目帮到了你，欢迎赞助作者；也欢迎相关工具洽谈合规的赞助推荐位或定制接入合作。</p>
-        <a class="link" href="https://github.com/maoshaoxing" target="_blank" rel="noopener">通过 GitHub 联系作者 →</a>
-      </article>
+  </section>
+
+  <section class="section" id="features">
+    <div class="shell">
+      <div class="section-head reveal">
+        <span class="kicker">02 · 核心特性</span>
+        <h2>把「本地、可控、可解释」放在第一位</h2>
+        <p>没有云端账号体系，没有隐藏的转发服务。协同台只做一件事：在你自己的电脑上，把三个已经登录的官方应用组织成一条协作流水线。</p>
+      </div>
+      <div class="features">
+        <article class="feature reveal" style="--i: 0">
+          <div class="feature-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8M12 16v4"></path><path d="m9 8 2 2-2 2M14 10h2"></path></svg></div>
+          <h3>本地运行，不上传数据</h3>
+          <p>服务、日志、结果都保存在本机。没有账号系统，没有遥测统计，也不读取或上传 Cookie、密钥与聊天记录。</p>
+          <span class="tag">LOCAL FIRST</span>
+        </article>
+        <article class="feature reveal" style="--i: 1">
+          <div class="feature-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 7v5c0 5 3.4 8 8 9 4.6-1 8-4 8-9V7l-8-4Z"></path><path d="M12 8v5M12 16v.2"></path></svg></div>
+          <h3>仅监听 127.0.0.1</h3>
+          <p>HTTP 服务绑定本机回环地址并校验 Host；调试端口同样只绑定回环。不要把端口转发到局域网或公网。</p>
+          <span class="tag">HOST CHECK</span>
+        </article>
+        <article class="feature reveal" style="--i: 2">
+          <div class="feature-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"></path><path d="m4.4 7.6 7.6 4.3 7.6-4.3M12 12v9"></path></svg></div>
+          <h3>零第三方依赖</h3>
+          <p>只用 Node.js 24 原生 HTTP、SSE、WebSocket 与 fetch。无需 <span class="inline-code">npm install</span>，没有构建步骤，也没有第三方 CDN。</p>
+          <span class="tag">NODE 24</span>
+        </article>
+        <article class="feature reveal" style="--i: 3">
+          <div class="feature-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M4 12h7M4 17h5"></path><path d="M16 14.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"></path><path d="m18.5 12.5 2 2"></path></svg></div>
+          <h3>模型可查，也可调整</h3>
+          <p>OpenCode 与 WorkBuddy 的模型写进本地配置；豆包工作沿用客户端内的模型选择。卡片会显示实际模型、费用或额度提示。</p>
+          <span class="tag">OPENCODE_MODEL</span>
+        </article>
+        <article class="feature reveal" style="--i: 4">
+          <div class="feature-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="3"></circle><circle cx="17" cy="9" r="2.6"></circle><path d="M3 20c0-3 2.2-5 5-5s5 2 5 5M13.5 20c0-2.5 1.6-4.2 3.9-4.2S21 17.5 21 20"></path></svg></div>
+          <h3>三人协作，最后整合</h3>
+          <p>三位成员同一轮并行启动、互不阻塞。结果区会汇总三份输出，再由 OpenCode 免费整合成一份可直接采用的答复。</p>
+          <span class="tag">PARALLEL</span>
+        </article>
+        <article class="feature reveal" style="--i: 5">
+          <div class="feature-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h6v6H5zM13 13h6v6h-6z"></path><path d="M11 8h3a2 2 0 0 1 2 2v3"></path><path d="M13 16H9a2 2 0 0 1-2-2v-3"></path></svg></div>
+          <h3>Windows 一键安装与便携版</h3>
+          <p>安装包内置 Node.js 运行时，按当前用户安装，不需要管理员权限。也提供免安装 ZIP，解压后即可创建快捷方式。</p>
+          <span class="tag">WINDOWS X64</span>
+        </article>
+      </div>
     </div>
-  </div>
-</section>
+  </section>
+
+  <section class="section" id="how">
+    <div class="shell">
+      <div class="section-head reveal">
+        <span class="kicker">03 · 工作原理</span>
+        <h2>一轮协同，从一句话到一份结果</h2>
+        <p>界面只是入口，真正的调度发生在你本机的 Node.js 服务里。整个过程只通过 127.0.0.1 通信，状态用 SSE 实时回传。</p>
+      </div>
+      <div class="how-grid">
+        <div class="reveal">
+          <div class="shot-frame">
+            <div class="shot-bar" aria-hidden="true">
+              <span class="dots"><i></i><i></i><i></i></span>
+              <span class="shot-url">127.0.0.1 · 本地工作台</span>
+              <span style="width: 26px"></span>
+            </div>
+            <img src="./screenshot.png" alt="三人行协同台真实界面：一句团建需求，OpenCode、豆包工作、WorkBuddy 三张成员卡片并行完成，下方为 OpenCode 的最终整合结果。" width="1460" height="1376" loading="lazy">
+          </div>
+          <p class="shot-caption">真实运行结果整理，个人路径已脱敏。执行细节、阶段计时与费用默认收在结果区右上角，需要时再展开。</p>
+        </div>
+        <div class="timeline">
+          <div class="tl-item reveal" style="--i: 0">
+            <span class="tl-num">01</span>
+            <h3>写下一句话需求</h3>
+            <p>在输入框写清人数、预算、时间或交付格式，按 Enter 或点击「一句话开工」。约束越完整，三位成员的结果越容易对齐。</p>
+          </div>
+          <div class="tl-item reveal" style="--i: 1">
+            <span class="tl-num">02</span>
+            <h3>本机服务接单并派发</h3>
+            <p>界面把需求 <span class="inline-code">POST /api/dispatch</span> 给 <span class="inline-code">server.cjs</span>，只在本机回环地址上运行；同一时间只处理一轮。</p>
+          </div>
+          <div class="tl-item reveal" style="--i: 2">
+            <span class="tl-num">03</span>
+            <h3>三位成员同时启动</h3>
+            <p>OpenCode 走自带 CLI，豆包工作走本地 CDP，WorkBuddy 走本地 ACP 网关。三个方向并行执行，互不阻塞。</p>
+          </div>
+          <div class="tl-item reveal" style="--i: 3">
+            <span class="tl-num">04</span>
+            <h3>SSE 实时回传状态</h3>
+            <p>阶段、计时、流式文字、工具调用和真实文件通过 <span class="inline-code">GET /api/events</span> 推送；整轮快照约每 70ms 节流一次。</p>
+          </div>
+          <div class="tl-item reveal" style="--i: 4">
+            <span class="tl-num">05</span>
+            <h3>OpenCode 整合结果</h3>
+            <p>成员完成后点击「让 OpenCode 整合结果（免费）」，只调用免费 OpenCode。最终答复可一键复制，WorkBuddy 文件可直接打开或定位。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="models">
+    <div class="shell">
+      <div class="section-head reveal">
+        <span class="kicker">04 · 模型设置</span>
+        <h2>每位成员的模型，都看得见</h2>
+        <p>OpenCode 与 WorkBuddy 的模型写在本地配置里，豆包工作沿用客户端自身的模型选择。卡片会显示各自可读取到的模型、费用或额度提示。</p>
+      </div>
+      <div class="models-layout">
+        <div class="reveal">
+          <div class="model-list">
+            <div class="model-row">
+              <span class="model-name tone-indigo"><i aria-hidden="true"></i>OpenCode</span>
+              <code class="model-code">opencode/deepseek-v4.1-flash-free</code>
+              <span class="model-note">默认免费 · 可改</span>
+            </div>
+            <div class="model-row">
+              <span class="model-name tone-blue"><i aria-hidden="true"></i>豆包工作</span>
+              <code class="model-code">由豆包工作客户端决定</code>
+              <span class="model-note">协同台不覆盖</span>
+            </div>
+            <div class="model-row">
+              <span class="model-name tone-green"><i aria-hidden="true"></i>WorkBuddy</span>
+              <code class="model-code">hy4flash-free</code>
+              <span class="model-note">默认免费 · 可改</span>
+            </div>
+          </div>
+          <div class="model-tips">
+            <div>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5.5M12 7.6v.2"></path></svg>
+              <span>配置优先级：环境变量 &gt; <span class="inline-code">config.local.json</span> &gt; <span class="inline-code">%APPDATA%\sanrenxing-hub\config.json</span> &gt; 自动探测。</span>
+            </div>
+            <div>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5.5M12 7.6v.2"></path></svg>
+              <span>改成付费模型时，卡片会显示实际返回的费用或模型名，并按各官方账户规则计费。</span>
+            </div>
+            <div>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5.5M12 7.6v.2"></path></svg>
+              <span>模型名可能随官方调整下线或改名，以各官方账户账单与实际返回为准。</span>
+            </div>
+          </div>
+        </div>
+        <div class="reveal" style="--i: 1">
+          <div class="code-card">
+            <div class="code-head">
+              <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="code-file">config.local.json</span>
+              <button class="copy-btn" type="button" data-copy="#model-config" aria-label="复制模型配置"><span class="copy-label">复制</span></button>
+            </div>
+            <pre id="model-config"><code><span class="tok-p">{</span>
+  <span class="tok-k">"opencode"</span><span class="tok-p">:</span> <span class="tok-p">{</span>
+    <span class="tok-k">"model"</span><span class="tok-p">:</span> <span class="tok-s">"opencode/deepseek-v4.1-flash-free"</span>
+  <span class="tok-p">}</span><span class="tok-p">,</span>
+  <span class="tok-k">"workbuddy"</span><span class="tok-p">:</span> <span class="tok-p">{</span>
+    <span class="tok-k">"model"</span><span class="tok-p">:</span> <span class="tok-s">"hy4flash-free"</span>
+  <span class="tok-p">}</span>
+<span class="tok-p">}</span></code></pre>
+          </div>
+          <p class="env-line">也可以使用环境变量 <code>OPENCODE_MODEL</code> 与 <code>WORKBUDDY_MODEL</code> 覆盖。复制上面的片段，合并进现有的 <code>config.local.json</code> 即可，其余配置项保持不变。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="start">
+    <div class="shell">
+      <div class="section-head reveal">
+        <span class="kicker">05 · 快速开始</span>
+        <h2>下载、安装、说一句话</h2>
+        <p>不用配环境，不用改代码。安装包已内置 Node.js，只需要准备好你已经在用的 AI 应用。</p>
+      </div>
+      <div class="start-steps">
+        <article class="start-step reveal" style="--i: 0">
+          <span class="num">1</span>
+          <h3>双击安装包</h3>
+          <p>下载 <b>sanrenxing-hub-v1.1.0-win64-setup.exe</b> 并双击安装。默认装到当前用户目录，不需要管理员权限，也不需要另装 Node.js。</p>
+        </article>
+        <article class="start-step reveal" style="--i: 1">
+          <span class="num">2</span>
+          <h3>打开你已有的 AI 应用</h3>
+          <p>协同台会自动识别已安装的 OpenCode、豆包工作和 WorkBuddy，并只勾选可用成员。至少一个可用就能开工；缺哪个，页面会给出官方下载入口。</p>
+        </article>
+        <article class="start-step reveal" style="--i: 2">
+          <span class="num">3</span>
+          <h3>说一句话，等结果</h3>
+          <p>在输入框写清人数、预算、时间或交付格式，按 Enter 开工。成员完成后点「让 OpenCode 整合结果」，可复制最终答复，或直接打开真实文件。</p>
+        </article>
+      </div>
+
+      <div class="downloads">
+        <article class="dl primary reveal" style="--i: 0">
+          <span class="dl-badge">推荐 · 一键安装</span>
+          <h3>Windows 安装版</h3>
+          <p>Inno Setup 中文安装向导，按当前用户安装，自动创建桌面与开始菜单快捷方式，内置 Node.js 运行时。</p>
+          <div class="dl-meta"><span>v1.1.0</span><span>Windows x64</span><span>约 30 MB</span><span>无需管理员权限</span></div>
+          <a class="btn btn-primary" href="https://github.com/maoshaoxing/sanrenxing-hub/releases/download/v1.1.0/sanrenxing-hub-v1.1.0-win64-setup.exe">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M4 20h16"></path></svg>
+            下载安装包
+          </a>
+          <p class="dl-links"><a href="https://github.com/maoshaoxing/sanrenxing-hub/releases/latest" target="_blank" rel="noopener">查看所有版本</a> · <a href="https://github.com/maoshaoxing/sanrenxing-hub#readme" target="_blank" rel="noopener">安装与使用说明</a></p>
+        </article>
+        <article class="dl reveal" style="--i: 1">
+          <span class="dl-badge">免安装</span>
+          <h3>Windows 便携版 ZIP</h3>
+          <p>解压到任意目录，运行 <b>install.cmd</b> 创建快捷方式，或直接双击 <b>start.vbs</b>。压缩包内已带 <b>runtime\node.exe</b>。</p>
+          <div class="dl-meta"><span>v1.1.0</span><span>约 34 MB</span><span>解压即用</span></div>
+          <a class="btn btn-secondary" href="https://github.com/maoshaoxing/sanrenxing-hub/releases/download/v1.1.0/sanrenxing-hub-v1.1.0-win64.zip">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M4 20h16"></path></svg>
+            下载便携版
+          </a>
+          <p class="dl-links">不要在压缩包里直接运行，请先完整解压。</p>
+        </article>
+      </div>
+
+      <div class="req reveal">
+        <div class="req-head">
+          <b>使用前只需准备</b>
+          <span>至少安装并登录其中一个；三个都装体验完整三人并行</span>
+        </div>
+        <div class="req-grid">
+          <div class="req-item"><b>OpenCode 桌面版</b>规划、技术方案与结果整合<a href="https://opencode.ai/desktop" target="_blank" rel="noopener">官方下载 →</a></div>
+          <div class="req-item"><b>豆包工作</b>调研、资料整理与内容初稿<a href="https://www.doubao.com/work" target="_blank" rel="noopener">官方下载 →</a></div>
+          <div class="req-item"><b>WorkBuddy</b>办公交付并生成真实文件<a href="https://www.workbuddy.cn/download" target="_blank" rel="noopener">官方下载 →</a></div>
+        </div>
+      </div>
+      <p class="start-note">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.7 20h18.6L12 3Z"></path><path d="M12 9v5M12 17v.2"></path></svg>
+        <span><b>SmartScreen 提示：</b>安装包与便携包均未做商业代码签名。确认文件来自本页或本仓库 Releases 后，可选择「更多信息 → 仍要运行」。源码完全公开，也可以在本地运行 <span class="inline-code">npm run installer</span> 自行构建。</span>
+      </p>
+    </div>
+  </section>
+
+  <section class="section" id="faq">
+    <div class="shell">
+      <div class="section-head reveal">
+        <span class="kicker">06 · 常见问题</span>
+        <h2>下载前你可能想知道的几件事</h2>
+      </div>
+      <div class="faq">
+        <details open>
+          <summary>必须同时安装三个 AI 应用吗？</summary>
+          <p>不用。至少安装并登录其中一个就能开工：只装 OpenCode 可以做规划与整合；只装 WorkBuddy 可以产出办公文件；只装豆包工作可以做调研初稿（整合功能需要 OpenCode）。未安装的成员会自动取消勾选并禁用，装好后点「重新检测」即可恢复。</p>
+        </details>
+        <details>
+          <summary>三个成员是模拟的吗？</summary>
+          <p>不是。OpenCode 通过桌面版自带 CLI 执行，豆包工作通过本地 CDP 调试端口驱动已登录客户端，WorkBuddy 连接本地 ACP 网关创建真实文件。三位成员都是你本机上的真实应用。</p>
+        </details>
+        <details>
+          <summary>我的数据会被上传吗？</summary>
+          <p>协同台服务只监听本机 <span class="inline-code">127.0.0.1</span> 并校验 Host，没有账号系统、遥测统计或广告；不会读取或上传你的 Cookie、密钥与聊天记录。与云端的交互由各官方应用按自身规则完成。</p>
+        </details>
+        <details>
+          <summary>费用怎么算？取消勾选还会扣费吗？</summary>
+          <p>协同台不绕过任何官方计费。豆包工作每次派发会按账户规则消耗少量 AI 额度；OpenCode 默认使用免费模型，卡片显示本次费用；WorkBuddy 正式任务前会切到免费模型 <span class="inline-code">hy4flash-free</span>。取消勾选某个成员后，它完全不会被调用，也不会消耗额度。</p>
+          <p>WorkBuddy 没有活跃任务时，可能会先发一条极短的种子消息来创建任务；这条消息发生在切换免费模型之前，可能按 WorkBuddy 当时的默认模型计费。最终额度与积分以各官方账户账单为准。</p>
+        </details>
+        <details>
+          <summary>为什么提示某个应用「需重启」？</summary>
+          <p>说明该应用已经手动打开，但没有带上协同台需要的本地调试端口。请从系统托盘完全退出该应用，然后点击状态胶囊里的「重新检测」，或直接重新派发，协同台会自动带参数启动它。</p>
+        </details>
+        <details>
+          <summary>支持 macOS 或 Linux 吗？</summary>
+          <p>目前仅支持 Windows 10 / 11（x64）。协同台依赖 Windows 桌面客户端、本地调试端口和资源管理器定位等功能，其他系统暂未适配。</p>
+        </details>
+        <details>
+          <summary>安装时提示「未知发布者」或 SmartScreen 拦截？</summary>
+          <p>项目是个人开源作品，安装包没有购买商业代码签名证书。确认你是从本页或 GitHub Releases 下载的文件后，可在 Windows 提示中选择「更多信息 → 仍要运行」。源码完全公开，也可以在本地运行 <span class="inline-code">npm run installer</span> 构建。</p>
+        </details>
+        <details>
+          <summary>怎么更新或卸载？</summary>
+          <p>更新：下载新版安装包直接覆盖安装即可。卸载：打开 Windows「设置 → 应用 → 已安装的应用」，找到「三人行协同台」选择卸载；本地结果与配置保存在 <span class="inline-code">%LOCALAPPDATA%\sanrenxing-hub</span>，确认协同台已停止后，如不再需要可手动删除该目录。</p>
+        </details>
+        <details>
+          <summary>点「新对话」会删除已生成的文件吗？</summary>
+          <p>不会。顶栏右侧的「新对话」只清空当前结果区、回到待命状态，不调用任何 AI，也不会删除 WorkBuddy 已生成的文件。当前一轮还在运行或整合中时，这个按钮会暂时禁用。</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="support">
+    <div class="shell">
+      <div class="section-head reveal">
+        <span class="kicker">07 · 支持项目</span>
+        <h2>觉得有用？帮它走得更远</h2>
+        <p>项目以 MIT 协议开源，持续维护与适配新版本需要时间。你的 Star、反馈和分享，都是最实在的支持。</p>
+      </div>
+      <div class="support">
+        <a href="https://github.com/maoshaoxing/sanrenxing-hub" target="_blank" rel="noopener" class="reveal" style="--i: 0">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2.6 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3-5.8 3 1.1-6.5L2.6 9.4l6.5-.9L12 2.6Z"/></svg>
+          <span><b>给项目点个 Star</b><span>让更多人看到这个本地多 AI 协同工具</span></span>
+        </a>
+        <a href="https://github.com/maoshaoxing/sanrenxing-hub/issues" target="_blank" rel="noopener" class="reveal" style="--i: 1">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8Z"></path><path d="M8 11h8M8 15h5"></path></svg>
+          <span><b>反馈问题与建议</b><span>应用改版、接入需求与界面建议都欢迎</span></span>
+        </a>
+        <a href="https://github.com/maoshaoxing" target="_blank" rel="noopener" class="reveal" style="--i: 2">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.2-9.2A5.3 5.3 0 0 1 12 6.3a5.3 5.3 0 0 1 9.2 5.5C19.5 16.4 12 21 12 21Z"></path></svg>
+          <span><b>赞助与广告合作</b><span>欢迎合规的赞助推荐位或定制接入合作</span></span>
+        </a>
+      </div>
+    </div>
+  </section>
+</main>
 
 <footer>
-  <div class="wrap foot-inner">
-    <div class="foot-links">
-      <a href="https://github.com/maoshaoxing/sanrenxing-hub" target="_blank" rel="noopener">GitHub 仓库</a>
-      <a href="https://github.com/maoshaoxing/sanrenxing-hub/releases/latest" target="_blank" rel="noopener">下载最新版本</a>
-      <a href="https://github.com/maoshaoxing/sanrenxing-hub#readme" target="_blank" rel="noopener">完整文档 / 费用说明</a>
-      <a href="https://github.com/maoshaoxing/sanrenxing-hub/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
+  <div class="shell">
+    <div class="foot-main">
+      <div class="foot-brand">
+        <a class="brand" href="#top">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none"><circle cx="9" cy="18.5" r="4.1" fill="#a5b4fc"/><circle cx="16" cy="12.5" r="4.1" fill="#7dd3fc"/><circle cx="23" cy="18.5" r="4.1" fill="#6ee7b7"/></svg>
+          </span>
+          <span>三人行协同台<span class="brand-sub">SanRenXing Hub</span></span>
+        </a>
+        <p>Windows 本地多 AI 协同台。一句话需求，OpenCode、豆包工作、WorkBuddy 并行开工，最后由 OpenCode 整合成可采用的答复与文件。</p>
+      </div>
+      <div class="foot-col">
+        <h4>产品</h4>
+        <a href="#members">三位成员</a>
+        <a href="#features">核心特性</a>
+        <a href="#models">模型设置</a>
+        <a href="#start">下载与安装</a>
+      </div>
+      <div class="foot-col">
+        <h4>资源</h4>
+        <a href="https://github.com/maoshaoxing/sanrenxing-hub" target="_blank" rel="noopener">GitHub 仓库</a>
+        <a href="https://github.com/maoshaoxing/sanrenxing-hub/releases/latest" target="_blank" rel="noopener">最新版本</a>
+        <a href="https://github.com/maoshaoxing/sanrenxing-hub#readme" target="_blank" rel="noopener">完整文档</a>
+        <a href="https://github.com/maoshaoxing/sanrenxing-hub/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
+      </div>
+      <div class="foot-col">
+        <h4>社区</h4>
+        <a href="https://github.com/maoshaoxing/sanrenxing-hub/issues" target="_blank" rel="noopener">问题反馈</a>
+        <a href="https://github.com/maoshaoxing/sanrenxing-hub" target="_blank" rel="noopener">Star 项目</a>
+        <a href="https://github.com/maoshaoxing" target="_blank" rel="noopener">联系作者</a>
+      </div>
     </div>
-    <div><strong>免责声明：</strong>三人行协同台是第三方本地效率工具，与 OpenCode、豆包工作（字节跳动）、WorkBuddy（腾讯）的官方无关联、未获其背书。各应用的额度、积分与账号规则由其官方决定，请合理使用，不要用于绕过计费或滥用服务。界面截图基于真实运行结果整理，个人路径已脱敏；实际输出以本机应用为准。</div>
+    <div class="disclaimer">
+      <b>免责声明：</b>三人行协同台是第三方本地效率工具，与 OpenCode、豆包工作、WorkBuddy 的官方无关联、未获其背书。各应用的额度、积分与账号规则由其官方决定，请合理使用，不要用于绕过计费或滥用服务。界面截图基于真实运行结果整理，个人路径已脱敏；实际输出以本机应用为准。
+    </div>
+    <div class="foot-bottom">
+      <span>© 2026 三人行协同台 · MIT License · 本地优先</span>
+      <span><a href="https://maoshaoxing.github.io/sanrenxing-hub/">本项目 Pages 地址</a> · <a href="#top">回到顶部 ↑</a></span>
+    </div>
   </div>
 </footer>
 
+<script>
+  (function () {
+    var root = document.documentElement;
+    var nav = document.querySelector('.site-nav');
+    var toggle = document.querySelector('[data-theme-toggle]');
+
+    function syncToggleLabel() {
+      if (!toggle) return;
+      var dark = root.dataset.theme === 'dark';
+      toggle.setAttribute('aria-label', dark ? '切换到浅色模式' : '切换到深色模式');
+      toggle.setAttribute('title', dark ? '切换到浅色模式' : '切换到深色模式');
+    }
+    syncToggleLabel();
+
+    if (toggle) {
+      toggle.addEventListener('click', function () {
+        var next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        root.dataset.theme = next;
+        try { localStorage.setItem('srx-theme', next); } catch (e) {}
+        syncToggleLabel();
+      });
+    }
+
+    function onScroll() {
+      if (!nav) return;
+      nav.classList.toggle('is-scrolled', window.scrollY > 8);
+    }
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+
+    var items = document.querySelectorAll('.reveal');
+    if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-in');
+            io.unobserve(entry.target);
+          }
+        });
+      }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+      items.forEach(function (el) { io.observe(el); });
+    } else {
+      items.forEach(function (el) { el.classList.add('is-in'); });
+    }
+
+    document.querySelectorAll('[data-copy]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var target = document.querySelector(btn.dataset.copy);
+        if (!target) return;
+        var text = target.innerText;
+        var label = btn.querySelector('.copy-label');
+        var done = function () {
+          if (!label) return;
+          label.textContent = '已复制';
+          btn.disabled = true;
+          setTimeout(function () {
+            label.textContent = '复制';
+            btn.disabled = false;
+          }, 1600);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
+        } else {
+          fallbackCopy(text);
+          done();
+        }
+      });
+    });
+
+    function fallbackCopy(text) {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+  })();
+</script>
 </body>
 </html>
