@@ -1,8 +1,11 @@
 'use strict';
-/** 打包 Windows 便携版：dist/sanrenxing-hub-v<version>-win64.zip（内含 runtime/node.exe，解压即用） */
+/**
+ * 打包 Windows 便携版：dist/sanrenxing-hub-v<version>-win64.zip（内含 runtime/node.exe，解压即用）。
+ * 使用纯 Node.js 生成标准 ZIP（UTF-8 文件名），不依赖系统 tar / PowerShell，方便在 CI 与任意 Windows 机器上复现。
+ */
 const fs = require('fs');
 const path = require('path');
-const { spawnSync } = require('child_process');
+const zlib = require('zlib');
 
 const root = path.resolve(__dirname, '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
@@ -18,6 +21,120 @@ function copy(rel) {
   const dst = path.join(staging, rel);
   fs.mkdirSync(path.dirname(dst), { recursive: true });
   fs.cpSync(src, dst, { recursive: true });
+}
+
+// ---------- 极简 ZIP 写入器（deflate + CRC32，UTF-8 文件名） ----------
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(buf) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+function dosDateTime(d) {
+  const year = Math.min(Math.max(d.getFullYear(), 1980), 2107);
+  const time = ((d.getHours() & 0x1F) << 11) | ((d.getMinutes() & 0x3F) << 5) | ((Math.floor(d.getSeconds() / 2)) & 0x1F);
+  const date = (((year - 1980) & 0x7F) << 9) | (((d.getMonth() + 1) & 0x0F) << 5) | (d.getDate() & 0x1F);
+  return { time, date };
+}
+
+function collectEntries(dir, rel) {
+  const entries = [];
+  const names = fs.readdirSync(dir).sort((a, b) => a.localeCompare(b, 'en'));
+  for (const name of names) {
+    const abs = path.join(dir, name);
+    const entryRel = rel ? `${rel}/${name}` : name;
+    const st = fs.statSync(abs);
+    if (st.isDirectory()) {
+      entries.push({ abs, name: entryRel + '/', dir: true, mtime: st.mtime });
+      entries.push(...collectEntries(abs, entryRel));
+    } else if (st.isFile()) {
+      entries.push({ abs, name: entryRel, dir: false, mtime: st.mtime });
+    }
+  }
+  return entries;
+}
+
+function writeZip(srcDir, topFolder, outFile) {
+  const entries = [{ abs: srcDir, name: topFolder + '/', dir: true, mtime: new Date() }, ...collectEntries(srcDir, topFolder)];
+  const chunks = [];
+  const central = [];
+  let offset = 0;
+  const UTF8_FLAG = 0x0800;
+
+  for (const e of entries) {
+    const nameBuf = Buffer.from(e.name, 'utf8');
+    const { time, date } = dosDateTime(e.mtime || new Date());
+    let method = 0;
+    let raw = Buffer.alloc(0);
+    let data = raw;
+    if (!e.dir) {
+      raw = fs.readFileSync(e.abs);
+      const deflated = zlib.deflateRawSync(raw, { level: 9 });
+      if (deflated.length < raw.length) { method = 8; data = deflated; } else { data = raw; }
+    }
+    const crc = e.dir ? 0 : crc32(raw);
+    if (offset > 0xFFFFFFFF || data.length > 0xFFFFFFFF || raw.length > 0xFFFFFFFF) throw new Error('内容超过 ZIP 32 位限制：' + e.name);
+
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(UTF8_FLAG, 6);
+    local.writeUInt16LE(method, 8);
+    local.writeUInt16LE(time, 10);
+    local.writeUInt16LE(date, 12);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(raw.length, 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    local.writeUInt16LE(0, 28);
+    chunks.push(local, nameBuf, data);
+
+    const cd = Buffer.alloc(46);
+    cd.writeUInt32LE(0x02014b50, 0);
+    cd.writeUInt16LE(20, 4);
+    cd.writeUInt16LE(20, 6);
+    cd.writeUInt16LE(UTF8_FLAG, 8);
+    cd.writeUInt16LE(method, 10);
+    cd.writeUInt16LE(time, 12);
+    cd.writeUInt16LE(date, 14);
+    cd.writeUInt32LE(crc, 16);
+    cd.writeUInt32LE(data.length, 20);
+    cd.writeUInt32LE(raw.length, 24);
+    cd.writeUInt16LE(nameBuf.length, 28);
+    cd.writeUInt16LE(0, 30);
+    cd.writeUInt16LE(0, 32);
+    cd.writeUInt16LE(0, 34);
+    cd.writeUInt16LE(0, 36);
+    cd.writeUInt32LE(e.dir ? 0x10 : 0, 38);
+    cd.writeUInt32LE(offset, 42);
+    central.push(cd, nameBuf);
+    offset += local.length + nameBuf.length + data.length;
+  }
+
+  const centralBuf = Buffer.concat(central);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(0, 4);
+  eocd.writeUInt16LE(0, 6);
+  eocd.writeUInt16LE(entries.length, 8);
+  eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(centralBuf.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  eocd.writeUInt16LE(0, 20);
+
+  fs.rmSync(outFile, { force: true });
+  fs.writeFileSync(outFile, Buffer.concat([...chunks, centralBuf, eocd]));
+  return entries.length;
 }
 
 function main() {
@@ -57,13 +174,9 @@ function main() {
   ].join('\r\n');
   fs.writeFileSync(path.join(staging, '快速开始.txt'), '\uFEFF' + quick.replace(/\r?\n/g, '\r\n'), 'utf8');
 
-  fs.rmSync(zipPath, { force: true });
-  const r = spawnSync('tar.exe', ['-a', '-c', '-f', zipPath, '-C', distDir, folderName], { encoding: 'utf8', windowsHide: true });
-  if (r.error || r.status !== 0) {
-    throw new Error('压缩失败（需要 Windows 自带的 tar.exe）：' + (r.error ? r.error.message : (r.stderr || r.stdout || ('exit ' + r.status))));
-  }
+  const count = writeZip(staging, folderName, zipPath);
   const mb = (fs.statSync(zipPath).size / 1024 / 1024).toFixed(1);
-  console.log(`打包完成：${zipPath}（${mb} MB）`);
+  console.log(`打包完成：${zipPath}（${mb} MB，${count} 个条目）`);
 }
 
 try { main(); } catch (e) { console.error('打包失败：' + (e && e.message || e)); process.exit(1); }
