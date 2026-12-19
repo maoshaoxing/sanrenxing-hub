@@ -15,9 +15,9 @@
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const state = {
-    meta: {}, order: ORDER, apps: null, run: null, sending: false,
+    meta: {}, order: ORDER, apps: null, run: null, sending: false, models: null, modelSaving: false,
     selected: loadSelected(), autoDisabled: loadAutoDisabled(), showDetails: loadShowDetails(),
-    refreshingApps: false, cards: {}, serverInfo: null, esWasDown: false,
+    refreshingApps: false, refreshingModels: false, customDraft: '', cards: {}, serverInfo: null, esWasDown: false,
   };
   const els = {};
 
@@ -114,12 +114,19 @@
     if (!apps) return { installed: true, ready: false, dot: 'off', status: '检测中…' };
     if (id === 'opencode') {
       const a = apps.opencode || {};
-      if (a.ready) return { installed: true, ready: true, dot: 'ok', status: '已就绪 · 免费模型' };
+      const m = state.meta.opencode;
+      const free = !m || !m.model || m.model.free;
+      if (a.ready) return { installed: true, ready: true, dot: 'ok', status: '已就绪 · ' + (free ? '免费模型' : '所选模型可能计费') };
       return { installed: false, ready: false, dot: 'err', status: '未检测到 OpenCode CLI', link: APP_LINKS.opencode };
     }
     const a = apps[id] || {};
     if (a.exeFound === false) return { installed: false, ready: false, dot: 'err', status: '未安装', link: APP_LINKS[id] };
-    if (a.ready) return { installed: true, ready: true, dot: 'ok', status: id === 'doubao' ? '已连接 · 派发会消耗额度' : '已连接 · 免费模型' };
+    if (a.ready) {
+      if (id === 'doubao') return { installed: true, ready: true, dot: 'ok', status: '已连接 · 派发会消耗额度' };
+      const m = state.meta.workbuddy;
+      const free = !m || !m.model || m.model.free;
+      return { installed: true, ready: true, dot: free ? 'ok' : 'warn', status: '已连接 · ' + (free ? '免费模型' : '所选模型会扣积分') };
+    }
     if (a.process) return { installed: true, ready: false, needsRestart: true, dot: 'warn', status: '需从系统托盘完全退出后重试' };
     if (a.cdp) return { installed: true, ready: false, dot: 'warn', status: '正在加载页面…' };
     return { installed: true, ready: false, dot: 'off', status: '待命中 · 首次派发自动启动' };
@@ -198,7 +205,10 @@
         a.textContent = '去安装 ↗'; row.appendChild(a);
       } else {
         const tag = document.createElement('span');
+        const paidOc = id === 'opencode' && state.meta.opencode && state.meta.opencode.model && !state.meta.opencode.model.free;
+        const paidWb = id === 'workbuddy' && state.meta.workbuddy && state.meta.workbuddy.model && !state.meta.workbuddy.model.free;
         if (inf.ready && id === 'doubao') { tag.className = 'status-tag paid'; tag.textContent = '消耗额度'; }
+        else if (inf.ready && (paidOc || paidWb)) { tag.className = 'status-tag paid'; tag.textContent = id === 'opencode' ? '可能计费' : '会扣积分'; }
         else if (inf.ready) { tag.className = 'status-tag ok'; tag.textContent = '免费可用'; }
         else if (inf.needsRestart) { tag.className = 'status-tag paid'; tag.textContent = '需重启'; }
         else { tag.className = 'status-tag off'; tag.textContent = '待命'; }
@@ -262,6 +272,277 @@
     }
   }
 
+  // ---------- 成员模型设置 ----------
+  function modelOption(agent, id) {
+    const st = state.models && state.models.agents && state.models.agents[agent];
+    if (st) {
+      const hit = (st.options || []).filter((o) => o.id === id)[0];
+      if (hit) return hit;
+      if (st.descriptor && st.descriptor.id === id) return st.descriptor;
+    }
+    const mm = state.meta[agent] && state.meta[agent].model;
+    if (mm && mm.id === id) return mm;
+    return null;
+  }
+  function looksFree(agent, id) {
+    const o = modelOption(agent, id);
+    if (o) return !!o.free;
+    if (agent === 'doubao') return false;
+    return /(^|[\/:._-])free($|[\/:._-])/i.test(String(id || ''));
+  }
+  function modelDisplayName(agent, id) {
+    const o = modelOption(agent, id);
+    return (o && o.name) || id || '';
+  }
+  function applyModelsPayload(d) {
+    if (d && d.agents) state.models = { agents: d.agents };
+    if (d && d.meta) state.meta = d.meta;
+  }
+  function syncModelSummary() {
+    if (!els.modelSummary) return;
+    const agents = state.models && state.models.agents ? state.models.agents : null;
+    let custom = 0;
+    const names = [];
+    for (const id of ORDER) {
+      const st = agents && agents[id];
+      const m = state.meta[id];
+      if (!st) continue;
+      if (!st.isDefault) custom += 1;
+      names.push((m ? m.name : id) + ' ' + (st.descriptor ? st.descriptor.name : st.selected));
+    }
+    if (els.modelCount) {
+      els.modelCount.hidden = custom === 0;
+      els.modelCount.textContent = custom ? '已自定义 ' + custom : '';
+    }
+    els.modelSummary.title = names.length ? '当前模型：' + names.join(' · ') : '调整每位成员使用的大模型';
+  }
+  function mk(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function modelTagInfo(agent, d) {
+    if (agent === 'doubao') return { text: '消耗额度', tone: 'paid' };
+    if (d && d.free) return { text: '免费', tone: 'free' };
+    return { text: agent === 'opencode' ? '可能计费' : '扣积分', tone: 'paid' };
+  }
+  function modelOptionLabel(agent, o) {
+    const bits = [];
+    if (o.isDefault) bits.push('默认');
+    if (agent === 'doubao') {
+      if (typeof o.multiplier === 'number') bits.push(o.multiplier.toFixed(2) + 'x');
+      if (o.tag) bits.push(o.tag);
+    } else if (agent === 'workbuddy') {
+      if (o.free) bits.push('免费');
+      else if (typeof o.multiplier === 'number') bits.push('x' + o.multiplier.toFixed(2));
+    } else {
+      bits.push(o.free ? '免费' : '可能计费');
+    }
+    return o.name + (bits.length ? '（' + bits.join(' · ') + '）' : '');
+  }
+
+  function renderModelPanel() {
+    const wrap = els.modelPanel;
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    const agents = state.models && state.models.agents ? state.models.agents : null;
+    const head = mk('div', 'model-panel-head');
+    const ht = mk('div', 'model-panel-title');
+    ht.appendChild(mk('b', '', '成员模型'));
+    ht.appendChild(mk('span', 'model-panel-sub', '每位成员独立选择 · 仅保存在本机'));
+    head.appendChild(ht);
+    let customCount = 0;
+    if (agents) for (const id of ORDER) if (agents[id] && !agents[id].isDefault) customCount += 1;
+    const resetAll = mk('button', 'mini-btn', state.modelSaving ? '保存中…' : '全部恢复默认');
+    resetAll.type = 'button'; resetAll.id = 'modelsResetAllBtn';
+    resetAll.disabled = customCount === 0 || state.modelSaving;
+    head.appendChild(resetAll);
+    wrap.appendChild(head);
+
+    if (!agents) {
+      wrap.appendChild(mk('p', 'model-empty', '模型目录还没有加载完成，请稍候或刷新页面重试。'));
+      return;
+    }
+
+    for (const id of ORDER) {
+      const st = agents[id], m = state.meta[id];
+      if (!st) continue;
+      const d = st.descriptor || { id: st.selected, name: st.selected, free: false, costHint: '' };
+      const row = mk('div', 'model-row');
+      row.dataset.modelAgent = id;
+      if (m) { row.style.setProperty('--accent', m.accent); row.style.setProperty('--soft', m.soft); }
+      const rh = mk('div', 'model-row-head');
+      rh.appendChild(mk('span', 'model-avatar' + (id === 'opencode' ? ' icon' : ''), m ? m.icon : ''));
+      const nameWrap = mk('div', 'model-name-wrap');
+      nameWrap.appendChild(mk('b', 'model-name', m ? m.name : id));
+      const defaultOpt = (st.options || []).filter((o) => o.id === st.defaultModel)[0];
+      const defaultName = defaultOpt ? defaultOpt.name : st.defaultModel;
+      if (!st.isDefault) nameWrap.appendChild(mk('span', 'model-custom-tag', '已自定义 · 默认 ' + defaultName));
+      rh.appendChild(nameWrap);
+      const ti = modelTagInfo(id, d);
+      rh.appendChild(mk('span', 'model-tag ' + ti.tone, ti.text));
+      const reset = mk('button', 'mini-btn', '恢复默认');
+      reset.type = 'button'; reset.dataset.modelReset = id; reset.disabled = !!st.isDefault || state.modelSaving;
+      reset.title = st.isDefault ? '当前已是默认模型' : '恢复默认模型：' + defaultName;
+      rh.appendChild(reset);
+      row.appendChild(rh);
+
+      const sel = document.createElement('select');
+      sel.className = 'model-select';
+      sel.dataset.modelSelect = id;
+      sel.setAttribute('aria-label', (m ? m.name : id) + ' 使用的大模型');
+      sel.disabled = state.modelSaving;
+      let hasSel = false;
+      for (const o of st.options || []) {
+        const opt = document.createElement('option');
+        opt.value = o.id;
+        opt.textContent = modelOptionLabel(id, o);
+        opt.selected = o.id === st.selected;
+        if (opt.selected) hasSel = true;
+        sel.appendChild(opt);
+      }
+      if (!hasSel && st.selected) {
+        const opt = document.createElement('option');
+        const dd = Object.assign({}, d, { id: st.selected, name: modelDisplayName(id, st.selected), isDefault: false });
+        opt.value = st.selected;
+        opt.textContent = modelOptionLabel(id, dd);
+        opt.selected = true;
+        sel.appendChild(opt);
+      }
+      row.appendChild(sel);
+
+      let hint = d.costHint || '';
+      if (id === 'doubao') hint += (hint ? '。' : '') + '下次派发发送前自动切换；切换失败会中止发送，不消耗额度';
+      else if (id === 'workbuddy') hint += (hint ? '。' : '') + '下次派发前自动切换；不可用会直接报错中止';
+      else hint += (hint ? '。' : '') + '派发与最终整合都会使用该模型';
+      row.appendChild(mk('p', 'model-hint', hint));
+
+      if (st.allowsCustom) {
+        const crow = mk('div', 'model-custom');
+        const input = document.createElement('input');
+        input.type = 'text'; input.id = 'ocCustomInput'; input.className = 'model-input';
+        input.maxLength = 120; input.spellcheck = false; input.autocomplete = 'off';
+        input.placeholder = '自定义 provider/model，例如 opencode/xxx';
+        input.value = state.customDraft || '';
+        input.setAttribute('aria-label', '自定义 OpenCode 模型 ID');
+        crow.appendChild(input);
+        const use = mk('button', 'mini-btn', '使用自定义');
+        use.type = 'button'; use.id = 'ocCustomBtn'; use.disabled = state.modelSaving;
+        crow.appendChild(use);
+        row.appendChild(crow);
+
+        const disc = st.discovery || {};
+        const drow = mk('div', 'model-discovery');
+        const dtxt = disc.source === 'cli'
+          ? '已从本机 OpenCode CLI 读取免费模型目录'
+          : (disc.error ? '未读取到 CLI 目录，使用内置免费模型列表' : '使用内置免费模型列表');
+        drow.appendChild(mk('span', 'model-discovery-text', dtxt));
+        const rf = mk('button', 'mini-btn', state.refreshingModels ? '刷新中…' : '刷新目录');
+        rf.type = 'button'; rf.id = 'ocRefreshBtn'; rf.disabled = state.refreshingModels || state.modelSaving;
+        rf.title = '执行 opencode-cli models 只读刷新模型列表（不会发起推理，也不消耗额度）';
+        drow.appendChild(rf);
+        row.appendChild(drow);
+      }
+      wrap.appendChild(row);
+    }
+
+    const run = state.run;
+    if (run && run.models) {
+      const diffs = ORDER.filter((id) => run.models[id] && agents[id] && run.models[id] !== agents[id].selected)
+        .map((id) => (state.meta[id] ? state.meta[id].name : id) + ' ' + modelDisplayName(id, run.models[id]));
+      if (diffs.length) wrap.appendChild(mk('p', 'model-run-note', '当前结果区仍使用派发时的模型快照：' + diffs.join(' · ')));
+    }
+    wrap.appendChild(mk('p', 'status-tip model-panel-tip', '模型按轮次快照：进行中的这一轮保持派发时的模型，新设置从下一次派发起生效。'));
+  }
+
+  function onModelsChanged() {
+    syncModelSummary();
+    buildToggles();
+    buildCards();
+    renderApps();
+    renderRun();
+  }
+
+  async function saveModel(agent, model) {
+    if (state.modelSaving) return false;
+    state.modelSaving = true;
+    try {
+      const r = await fetch('/api/models', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ agent, model }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.ok) throw new Error(d.error || ('保存失败 HTTP ' + r.status));
+      state.customDraft = '';
+      applyModelsPayload(d);
+      onModelsChanged();
+      const st = state.models && state.models.agents && state.models.agents[agent];
+      const nm = state.meta[agent] ? state.meta[agent].name : agent;
+      if (st && st.isDefault) toast('已恢复默认模型：' + st.descriptor.name);
+      else toast('已为 ' + nm + ' 选择模型：' + (st ? st.descriptor.name : model));
+      return true;
+    } catch (e) {
+      toast('模型设置未保存：' + e.message);
+      return false;
+    } finally {
+      state.modelSaving = false;
+      renderModelPanel();
+    }
+  }
+
+  async function resetAllModels() {
+    if (state.modelSaving) return;
+    state.modelSaving = true;
+    try {
+      const r = await fetch('/api/models', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reset: true }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.ok) throw new Error(d.error || ('恢复失败 HTTP ' + r.status));
+      state.customDraft = '';
+      applyModelsPayload(d);
+      onModelsChanged();
+      toast('已恢复全部成员默认模型');
+    } catch (e) {
+      toast('恢复默认模型失败：' + e.message);
+    } finally {
+      state.modelSaving = false;
+      renderModelPanel();
+    }
+  }
+
+  async function refreshOpenCodeModels() {
+    if (state.refreshingModels) return;
+    state.refreshingModels = true;
+    try {
+      const r = await fetch('/api/models/refresh', { method: 'POST' });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.ok) throw new Error(d.error || ('刷新失败 HTTP ' + r.status));
+      applyModelsPayload(d);
+      onModelsChanged();
+      const disc = state.models && state.models.agents && state.models.agents.opencode && state.models.agents.opencode.discovery;
+      toast(disc && disc.source === 'cli'
+        ? '已从本机 OpenCode CLI 更新免费模型目录'
+        : ('未读取到 OpenCode CLI 目录，继续使用内置免费模型列表' + (disc && disc.error ? '（' + disc.error + '）' : '')));
+    } catch (e) {
+      toast('刷新 OpenCode 模型目录失败：' + e.message);
+    } finally {
+      state.refreshingModels = false;
+      renderModelPanel();
+    }
+  }
+
+  function submitCustomModel() {
+    const input = document.getElementById('ocCustomInput');
+    if (!input) return;
+    const v = input.value.trim();
+    if (!v) { toast('请输入自定义模型 ID，格式为 provider/model'); input.focus(); return; }
+    state.customDraft = v;
+    saveModel('opencode', v);
+  }
+
   // ---------- 构建界面 ----------
   function buildToggles() {
     const wrap = els.agentToggles; wrap.innerHTML = '';
@@ -288,8 +569,11 @@
       const note = $('.t-note', label);
       if (!usable) { note.textContent = '未安装'; note.classList.add('missing'); }
       else {
-        note.textContent = id === 'doubao' ? '消耗 AI 额度' : id === 'workbuddy' ? '免费模型' : '免费 $0';
-        if (id === 'doubao') note.classList.add('paid');
+        const billable = id === 'doubao' || !(m.model && m.model.free);
+        if (id === 'doubao') note.textContent = '消耗额度' + (m.model && typeof m.model.multiplier === 'number' ? ' · ' + m.model.multiplier.toFixed(2) + 'x' : '');
+        else if (id === 'workbuddy') note.textContent = billable ? '扣积分' + (m.model && typeof m.model.multiplier === 'number' ? ' · x' + m.model.multiplier.toFixed(2) : '') : '免费模型';
+        else note.textContent = billable ? '可能计费' : '免费 $0';
+        note.classList.toggle('paid', billable);
       }
       wrap.appendChild(label);
     }
@@ -339,11 +623,23 @@
       const m = state.meta[id];
       const a = run && run.agents ? run.agents[id] : null;
       const usable = appInfo(id).installed;
+      const pill = $('.cost-pill', card);
+      if (pill) {
+        let cost = m.cost, tone = m.tone;
+        const am = a && a.meta;
+        if (am && typeof am.modelFree === 'boolean') {
+          if (id === 'opencode') { cost = am.modelFree ? '免费 · $0' : '可能计费'; tone = am.modelFree ? 'free' : 'paid'; }
+          else if (id === 'doubao') { cost = '消耗额度 · ' + (am.modelNote || ''); tone = 'paid'; }
+          else { cost = am.modelFree ? '免费模型 · 不扣积分' : '扣积分 · ' + (am.modelNote || ''); tone = am.modelFree ? 'free' : 'paid'; }
+        }
+        if (pill.textContent !== cost) pill.textContent = cost;
+        pill.className = 'cost-pill ' + (tone === 'paid' ? 'paid' : 'free');
+      }
       let status, phase, text = '', error = null, tools = [], files = [], elapsedText = '', costNote = '';
       if (!a) {
         status = !usable || state.selected[id] === false ? 'skipped' : 'idle';
         phase = status === 'skipped' ? (!usable ? '未安装此应用' : '本次未启用') : '等待派发';
-        costNote = status === 'skipped' ? (!usable ? '未安装，未调用，不消耗额度' : '未调用，不消耗额度') : (id === 'doubao' ? '勾选并派发后才会调用（消耗额度）' : m.idleHint);
+        costNote = status === 'skipped' ? (!usable ? '未安装，未调用，不消耗额度' : '未调用，不消耗额度') : (m.idleHint + '；未调用不消耗额度');
       } else if (!a.enabled) {
         status = 'skipped'; phase = '本次未启用'; costNote = '未调用，不消耗额度';
       } else {
@@ -506,6 +802,14 @@
   }
 
   // ---------- 渲染：整合区 ----------
+  function synthModelState() {
+    const run = state.run;
+    const mo = state.meta.opencode || {};
+    const id = (run && run.models && run.models.opencode) || (mo.model && mo.model.id) || '';
+    const free = looksFree('opencode', id);
+    return { id, free, name: modelDisplayName('opencode', id) || (mo.model && mo.model.name) || id || 'OpenCode' };
+  }
+
   function renderSynth() {
     const run = state.run;
     els.synthCard.hidden = !run;
@@ -513,17 +817,23 @@
     const doneIds = run ? ORDER.filter((id) => run.agents && run.agents[id] && run.agents[id].status === 'done') : [];
     const running = !!(run && run.status === 'running');
     const ocUsable = !state.apps || appInfo('opencode').installed;
+    const sm = synthModelState();
+    const bill = sm.free ? '（免费）' : '（可能计费）';
+    if (els.synthSubtitle) {
+      els.synthSubtitle.textContent = '由 OpenCode 作为团队整合者汇总实际完成成员的结果，形成最终答复（' + sm.name + ' · ' + (sm.free ? '免费' : '可能计费') + '）';
+    }
     const canSynth = !!run && !running && doneIds.length > 0 && s.status !== 'running' && ocUsable;
     els.synthBtn.disabled = !canSynth;
     let label;
     if (s.status === 'running') label = 'OpenCode 正在整合…';
     else if (running) label = '等待成员完成…';
-    else if (!run) label = '让 OpenCode 整合结果（免费）';
+    else if (!run) label = '让 OpenCode 整合结果' + bill;
     else if (!ocUsable) label = '需安装 OpenCode 才能整合';
-    else if (s.status === 'done') label = '重新整合（免费）';
+    else if (s.status === 'done') label = '重新整合' + bill;
     else if (!doneIds.length) label = '没有可整合的结果';
-    else label = '让 OpenCode 整合' + (doneIds.length === 3 ? '三份' : '现有') + '结果（免费）';
+    else label = '让 OpenCode 整合' + (doneIds.length === 3 ? '三份' : '现有') + '结果' + bill;
     els.synthBtn.textContent = label;
+    els.synthBtn.title = sm.free ? '使用免费模型 ' + sm.id + ' 整合，不产生费用' : '使用模型 ' + sm.id + ' 整合，可能计费（以 OpenCode 实际账单为准）';
     els.synthCopyBtn.hidden = !(s.status === 'done' && s.text);
 
     let mode = 'idle';
@@ -531,16 +841,16 @@
     else if (s.status === 'done') mode = 'done';
     else if (s.status === 'error') mode = 'syn-error';
     const bodyText = s.text || '';
-    const sig = JSON.stringify([run ? run.id : '', mode, bodyText, s.error || '', doneIds.length, running, ocUsable]);
+    const sig = JSON.stringify([run ? run.id : '', mode, bodyText, s.error || '', doneIds.length, running, ocUsable, sm.id, sm.free]);
     if (els.synthBody.dataset.sig !== sig) {
       els.synthBody.dataset.sig = sig;
       els.synthBody.innerHTML = '';
       if (mode === 'idle') {
         const d = document.createElement('div'); d.className = 'synth-empty';
         if (!run) d.textContent = '';
-        else if (!ocUsable) d.textContent = '整合由免费的 OpenCode 完成；安装并登录 OpenCode 后，即可一键汇总当前结果。';
+        else if (!ocUsable) d.textContent = '整合由 OpenCode 完成；安装并登录 OpenCode 后，即可一键汇总当前结果。';
         else if (running) d.textContent = '成员们正在工作，全部完成后即可一键整合。';
-        else if (doneIds.length) d.textContent = '点击右上角按钮，让 OpenCode 把 ' + doneIds.length + ' 份结果整合成最终答复。';
+        else if (doneIds.length) d.textContent = '点击右上角按钮，让 OpenCode' + (sm.free ? '' : '（' + sm.name + '，可能计费）') + ' 把 ' + doneIds.length + ' 份结果整合成最终答复。';
         else d.textContent = '本轮没有成功完成的结果可供整合。';
         els.synthBody.appendChild(d);
       } else if (mode === 'running') {
@@ -602,7 +912,14 @@
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) throw new Error(data.error || ('派发失败 HTTP ' + res.status));
       els.promptInput.value = ''; autosize();
-      if (agents.doubao) toast('已派发：豆包工作本次会消耗少量 AI 额度');
+      const notes = [];
+      const dm = state.meta.doubao;
+      if (agents.doubao && dm && dm.model) notes.push('豆包工作按「' + dm.model.name + '」（' + (typeof dm.model.multiplier === 'number' ? dm.model.multiplier.toFixed(2) + 'x' : '实际倍率') + '）消耗少量额度');
+      const wm = state.meta.workbuddy;
+      if (agents.workbuddy && wm && wm.model && !wm.model.free) notes.push('WorkBuddy 用「' + wm.model.name + '」会扣积分');
+      const om = state.meta.opencode;
+      if (agents.opencode && om && om.model && !om.model.free) notes.push('OpenCode 用「' + om.model.name + '」可能计费');
+      if (notes.length) toast('已派发：' + notes.join('；'));
       setTimeout(() => refreshApps(false), 800);
     } catch (e) {
       toast('派发失败：' + e.message);
@@ -706,13 +1023,15 @@
   function applyState(data) {
     state.meta = data.meta || {}; state.order = data.order || ORDER;
     state.run = data.run || null; state.apps = data.apps || null; state.serverInfo = data.server || null;
+    if (data.models) state.models = data.models;
   }
   async function resync() {
     try {
       const data = await fetchState();
-      state.run = data.run || null; state.apps = data.apps || null; state.serverInfo = data.server || null;
-      if (data.meta) state.meta = data.meta;
+      applyState(data);
+      syncModelSummary();
       renderApps(); renderRun();
+      if (els.modelMenu && els.modelMenu.open) renderModelPanel();
     } catch {}
   }
 
@@ -747,11 +1066,39 @@
     els.setupBanner.addEventListener('click', (e) => {
       if (e.target.closest('#bannerRecheckBtn')) refreshApps(true);
     });
+    els.modelMenu.addEventListener('toggle', () => {
+      if (els.modelMenu.open) {
+        if (els.statusMenu.open) els.statusMenu.open = false;
+        renderModelPanel();
+      }
+    });
+    els.statusMenu.addEventListener('toggle', () => {
+      if (els.statusMenu.open && els.modelMenu.open) els.modelMenu.open = false;
+    });
+    els.modelPanel.addEventListener('change', (e) => {
+      const sel = e.target.closest('[data-model-select]');
+      if (sel) saveModel(sel.dataset.modelSelect, sel.value);
+    });
+    els.modelPanel.addEventListener('click', (e) => {
+      const reset = e.target.closest('[data-model-reset]');
+      if (reset) { if (!reset.disabled) saveModel(reset.dataset.modelReset, ''); return; }
+      if (e.target.closest('#modelsResetAllBtn')) { if (!e.target.closest('#modelsResetAllBtn').disabled) resetAllModels(); return; }
+      if (e.target.closest('#ocCustomBtn')) { submitCustomModel(); return; }
+      if (e.target.closest('#ocRefreshBtn')) { refreshOpenCodeModels(); return; }
+    });
+    els.modelPanel.addEventListener('keydown', (e) => {
+      if (e.target && e.target.id === 'ocCustomInput' && e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
+        e.preventDefault(); submitCustomModel();
+      }
+    });
     document.addEventListener('click', (e) => {
       if (els.statusMenu.open && !els.statusMenu.contains(e.target)) els.statusMenu.open = false;
+      if (els.modelMenu.open && !els.modelMenu.contains(e.target)) els.modelMenu.open = false;
     });
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && els.statusMenu.open) { els.statusMenu.open = false; els.statusSummary.focus(); }
+      if (e.key !== 'Escape') return;
+      if (els.modelMenu.open) { els.modelMenu.open = false; els.modelSummary.focus(); }
+      if (els.statusMenu.open) { els.statusMenu.open = false; els.statusSummary.focus(); }
     });
     els.cards.addEventListener('click', async (e) => {
       const copyBtn = e.target.closest('[data-copy]');
@@ -775,15 +1122,16 @@
   async function init() {
     for (const id of [
       'toast', 'statusMenu', 'statusSummary', 'appStatusDot', 'appStatusText', 'appStatusList', 'recheckBtn',
+      'modelMenu', 'modelSummary', 'modelCount', 'modelPanel',
       'newChatBtn', 'setupBanner', 'promptInput', 'micBtn', 'dispatchBtn', 'dispatchLabel', 'agentToggles',
-      'runBadge', 'runText', 'detailsToggle', 'cards', 'synthCard', 'synthBtn', 'synthCopyBtn', 'synthBody', 'srvInfo',
+      'runBadge', 'runText', 'detailsToggle', 'cards', 'synthCard', 'synthSubtitle', 'synthBtn', 'synthCopyBtn', 'synthBody', 'srvInfo',
     ]) els[id] = document.getElementById(id);
     bindEvents();
     applyDetailsMode();
     try {
       const data = await fetchState();
       applyState(data);
-      buildToggles(); buildCards();
+      buildToggles(); buildCards(); syncModelSummary(); renderModelPanel();
       if (state.serverInfo) els.srvInfo.textContent = '服务端口 ' + state.serverInfo.port;
       renderApps(); renderRun(); autosize();
     } catch (e) {
@@ -798,7 +1146,7 @@
         try {
           const data = await fetchState();
           if (!state.meta.opencode) {
-            applyState(data); buildToggles(); buildCards();
+            applyState(data); buildToggles(); buildCards(); syncModelSummary(); renderModelPanel();
             if (state.serverInfo) els.srvInfo.textContent = '服务端口 ' + state.serverInfo.port;
             renderApps(); renderRun(); autosize();
           }

@@ -1,5 +1,6 @@
 {
   "_说明": "复制本文件为 config.local.json（同目录，不提交到 Git）后按需修改；留空或删除的项会自动探测。所有项也可用环境变量覆盖，优先级：环境变量 > config.local.json > 自动探测。",
+  "_模型设置": "界面顶栏「模型设置」可为 OpenCode / 豆包工作 / WorkBuddy 分别选择大模型并保存在数据目录 model-settings.json（只记录覆盖项，恢复默认即删除）；此处的 model 为各成员的默认模型。",
   "port": 8765,
   "dataDir": "",
   "edge": "",

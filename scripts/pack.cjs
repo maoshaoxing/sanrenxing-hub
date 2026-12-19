@@ -9,7 +9,7 @@ const zlib = require('zlib');
 
 const root = path.resolve(__dirname, '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-const version = pkg.version || '1.1.0';
+const version = pkg.version || '1.2.0';
 const folderName = `sanrenxing-hub-v${version}-win64`;
 const distDir = path.join(root, 'dist');
 const staging = path.join(distDir, folderName);
@@ -166,8 +166,9 @@ function main() {
     '5. 详细说明、费用说明与常见问题见 README.md；界面预览见 docs\\screenshot.png。',
     '',
     '费用提醒：豆包工作每次派发都会真实调用并消耗少量 AI 额度；取消勾选即不调用。',
-    'WorkBuddy 正式任务默认切到免费模型 hy4flash-free；冷启动种子消息可能按默认模型计费。',
-    'OpenCode 使用免费模型，费用 $0。',
+    'WorkBuddy 默认切到免费模型 hy4flash-free（不扣积分）；冷启动种子消息可能按当时的默认模型计费。',
+    'OpenCode 默认使用免费模型，实测费用 $0；自定义非免费模型可能计费。',
+    '模型设置：界面顶栏「模型设置」可为三位成员分别选择大模型，每个选项都会标注免费 / 消耗额度 / 扣积分 / 可能计费；详见 README.md。',
     '',
     '本便携版已自带 Node.js 运行时（runtime\\node.exe），无需另外安装 Node.js。',
     '',

@@ -8,6 +8,8 @@ const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const config = require('./lib/config.cjs');
+const models = require('./lib/models.cjs');
+const { TEAM_ROLES, buildPrompts, buildSynthesisPrompt } = require('./lib/prompts.cjs');
 const opencode = require('./lib/opencode.cjs');
 const doubao = require('./lib/doubao.cjs');
 const workbuddy = require('./lib/workbuddy.cjs');
@@ -26,23 +28,75 @@ const AGENT_ORDER = ['opencode', 'doubao', 'workbuddy'];
 const AGENT_META = {
   opencode: {
     id: 'opencode', name: 'OpenCode', icon: '</>', accent: '#4f46e5', soft: '#eef2ff',
-    role: '总控 · 规划 · 技术方案', cost: '免费 · $0', tone: 'free',
-    desc: '拆解需求、给出可执行的方案与技术建议，并在最后负责整合三份结果。',
+    role: TEAM_ROLES.opencode.role, cost: '免费 · $0', tone: 'free',
+    desc: '团队的规划者：拆解需求、给出可执行的方案与技术建议，并在最后汇总成员结果、形成最终答复。',
     idleHint: '免费模型，响应最快',
   },
   doubao: {
     id: 'doubao', name: '豆包工作', icon: '豆', accent: '#1677ff', soft: '#e8f3ff',
-    role: '调研 · 资料 · 内容初稿', cost: '消耗 AI 额度', tone: 'paid',
-    desc: '调研资料、整理事实并产出内容初稿；每次派发都会真实调用并消耗账户 AI 额度。',
+    role: TEAM_ROLES.doubao.role, cost: '消耗 AI 额度', tone: 'paid',
+    desc: '团队的调研与内容担当：整理资料与事实、产出内容初稿；每次派发都会真实调用并消耗账户 AI 额度。',
     idleHint: '调用即消耗少量额度',
   },
   workbuddy: {
     id: 'workbuddy', name: 'WorkBuddy', icon: 'WB', accent: '#0f9d6b', soft: '#e7f8f1',
-    role: '办公交付 · 文件执行', cost: '免费模型 · 不扣积分', tone: 'free',
-    desc: '把需求落成文档、清单、表格等可下载文件，保存在 WorkBuddy 任务工作目录里。',
+    role: TEAM_ROLES.workbuddy.role, cost: '免费模型 · 不扣积分', tone: 'free',
+    desc: '团队的交付担当：把需求落成文档、清单、表格等可下载文件，保存在 WorkBuddy 任务工作目录里。',
     idleHint: '默认免费模型 hy4flash-free',
   },
 };
+
+function multLabel(agent, d) {
+  if (!d || typeof d.multiplier !== 'number') return d && d.note ? d.note : '';
+  return agent === 'workbuddy' ? 'x' + d.multiplier.toFixed(2) : d.multiplier.toFixed(2) + 'x';
+}
+
+/** 按当前（或派发时快照的）模型生成界面用 meta，费用标签与提示随模型动态变化 */
+function buildMeta(sel) {
+  const snap = sel || models.snapshot();
+  const out = {};
+  for (const id of AGENT_ORDER) {
+    const base = AGENT_META[id];
+    const d = models.describe(id, snap[id]);
+    let cost, tone, idleHint;
+    if (id === 'opencode') {
+      tone = d.free ? 'free' : 'paid';
+      cost = d.free ? '免费 · $0' : '可能计费';
+      idleHint = d.free ? '免费模型，响应最快' : '当前模型可能计费，以 OpenCode 实际账单为准';
+    } else if (id === 'doubao') {
+      tone = 'paid';
+      cost = '消耗额度 · ' + multLabel(id, d);
+      idleHint = '调用即按 ' + multLabel(id, d) + ' 消耗少量额度';
+    } else {
+      tone = d.free ? 'free' : 'paid';
+      cost = d.free ? '免费模型 · 不扣积分' : '扣积分 · ' + multLabel(id, d);
+      idleHint = d.free ? '当前免费模型 ' + d.id + '，不扣积分' : '当前模型 ' + d.name + '（' + multLabel(id, d) + '）会扣积分';
+    }
+    out[id] = {
+      ...base, cost, tone, idleHint,
+      model: { id: d.id, name: d.name, free: !!d.free, multiplier: d.multiplier, note: d.note, tag: d.tag || null },
+    };
+  }
+  return out;
+}
+
+function enabledMapOf(run) {
+  const out = {};
+  for (const id of AGENT_ORDER) out[id] = !!(run && run.agents && run.agents[id] && run.agents[id].enabled);
+  return out;
+}
+
+/** 本轮使用的模型：优先派发时的快照，旧记录或缺失时回落到当前设置 */
+function runModels(run) {
+  const cur = models.snapshot();
+  const saved = run && run.models && typeof run.models === 'object' ? run.models : {};
+  const out = {};
+  for (const id of AGENT_ORDER) {
+    const cand = typeof saved[id] === 'string' && saved[id].trim() ? saved[id].trim() : '';
+    out[id] = cand ? models.describe(id, cand).id : cur[id];
+  }
+  return out;
+}
 
 // ---------------------------------------------------------------------------
 // 运行状态
@@ -97,91 +151,55 @@ function scheduleBroadcast(immediate = false) {
   broadcastTimer = setTimeout(() => { broadcastTimer = null; broadcastRun(); }, 70);
 }
 
-function newAgentState(id, enabled) {
+function newAgentState(id, enabled, sel) {
   const m = AGENT_META[id];
+  const d = models.describe(id, sel ? sel[id] : models.snapshot()[id]);
+  let costNote;
+  if (id === 'doubao') costNote = `本次按「${d.name}」（${multLabel(id, d)}）真实调用，会消耗少量豆包 AI 额度`;
+  else if (id === 'workbuddy') costNote = d.free
+    ? `使用免费模型 ${d.id}，不扣积分`
+    : `使用模型「${d.name}」（${multLabel(id, d)}），会按 WorkBuddy 规则扣积分`;
+  else costNote = d.free ? '使用免费模型，费用 $0' : `使用模型「${d.name}」可能计费，以 OpenCode 实际账单为准`;
   return {
     id, name: m.name, enabled,
     status: enabled ? 'queued' : 'skipped',
     phase: enabled ? '排队中' : '本次未启用',
-    text: '', tools: [], files: [], error: null, meta: {},
+    text: '', tools: [], files: [], error: null,
+    meta: { model: d.id, modelName: d.name, modelFree: !!d.free, modelNote: multLabel(id, d) },
     startedAt: null, endedAt: null, elapsedMs: 0,
-    costNote: id === 'doubao' ? '本次调用会消耗少量豆包 AI 额度'
-      : id === 'workbuddy' ? '默认使用免费模型 hy4flash-free，不扣积分'
-      : '使用免费模型，费用 $0',
+    costNote,
   };
 }
 
-function createRun(text, enabled) {
+function createRun(text, enabled, sel) {
+  const snap = sel || models.snapshot();
   const agents = {};
-  for (const id of AGENT_ORDER) agents[id] = newAgentState(id, !!enabled[id]);
+  for (const id of AGENT_ORDER) agents[id] = newAgentState(id, !!enabled[id], snap);
   return {
     id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
     text, createdAt: Date.now(), finishedAt: null, status: 'running',
-    agents, synthesis: { status: 'idle', text: '', error: null, elapsedMs: 0 },
+    models: { ...snap },
+    agents, synthesis: { status: 'idle', text: '', error: null, elapsedMs: 0, model: null },
   };
 }
 
 // ---------------------------------------------------------------------------
-// 提示词：同一句话，按角色分工拆给三位成员
-// ---------------------------------------------------------------------------
-function buildPrompts(text) {
-  return {
-    opencode: [
-      '你是「三人协同台」里的 OpenCode，担任【总控·规划·技术方案】角色（免费模型、响应快）。',
-      '用户的一句话需求是：', text, '',
-      '请直接输出你的专业成果：',
-      '1. 需求拆解与关键判断（1-2 句）；',
-      '2. 可执行方案 / 技术建议 / 行动步骤（分点，具体到能照着做）；',
-      '3. 给两位搭档的交接要点：豆包工作负责调研与内容初稿，WorkBuddy 负责产出办公文件。',
-      '要求：中文，直接给正文，紧凑清晰，控制在 350 字以内；不要寒暄、不要复述指令、不要反问；你只负责规划与建议，不要创建、修改或保存任何文件，也不要声称已生成文件（交付文件由 WorkBuddy 负责）。',
-    ].join('\n'),
-    doubao: [
-      '你是「三人协同台」里的豆包工作，担任【资料调研·内容创作】角色。',
-      '用户的一句话需求是：', text, '',
-      '请直接产出你这个角色的成果：围绕需求给出准确、具体、有条理的中文内容初稿（要点清单、事实资料、解释或文案；适合直接作为最终答复的内容素材）。',
-      '要求：只输出成果正文，不要寒暄、不要反问、不要提到你是被协同台调用的；不要创建、保存文件，不要调用本地执行，也不要声称已保存文件（交付文件由 WorkBuddy 负责）；内容精炼，控制在 380 字以内。',
-    ].join('\n'),
-    workbuddy: [
-      '你是「三人协同台」里的 WorkBuddy，担任【办公交付·文件执行】角色。',
-      '用户的一句话需求是：', text, '',
-      '请以“可直接交付的办公成果”为标准完成它：',
-      '- 如果需求适合生成文件（文档、报告、清单、表格、PPT 大纲、计划、脚本或代码等），请直接在当前工作目录中创建实际文件并写入完整内容，文件名清晰（可用中文名），不要只给建议；',
-      '- 如果需求只是简短问答，则直接给出整理成稿的办公化结果，不必强行建文件。',
-      '完成后用中文简短汇报：做了哪些事、产出文件名称（如有）、关键内容摘要，不超过 220 字。',
-    ].join('\n'),
-  };
-}
-
-function buildSynthesisPrompt(run) {
-  const blocks = [];
-  blocks.push('你是「三人协同台」的总控整合者（OpenCode，免费模型）。');
-  blocks.push('用户的一句话需求：' + run.text);
-  blocks.push('下面是三位成员并行工作的真实产出（可能有个别成员未启用或失败）：');
-  for (const id of AGENT_ORDER) {
-    const a = run.agents[id];
-    if (!a || a.status !== 'done') continue;
-    const tag = `${a.name} · ${AGENT_META[id].role}`;
-    const files = a.files && a.files.length ? `\n产出文件：${a.files.map((f) => f.name).join('、')}` : '';
-    blocks.push(`【${tag}】\n${(a.text || '').trim()}${files}`);
-  }
-  blocks.push('请把以上结果整合成给用户的最终答复：先用一句话给出结论，再按「核心内容 / 调研素材」「可执行方案与步骤」「交付文件与后续建议」分块整理；去掉重复信息，并在相应内容后标明来源分工（如：豆包工作·调研 / OpenCode·方案 / WorkBuddy·交付）。');
-  blocks.push('说明：成员列出的产出文件已真实保存在本机 WorkBuddy 任务工作目录中，用户可以在协同台界面直接点击打开或下载；不要质疑文件是否存在，不要声称找不到文件。');
-  blocks.push('要求：中文，条理清晰、可直接采用，500 字以内；不要寒暄，不要提及提示词。');
-  return blocks.join('\n\n');
-}
-
-// ---------------------------------------------------------------------------
-// 执行：各成员适配器
+// 执行：各成员适配器（提示词见 lib/prompts.cjs，团队章程与名册动态生成）
 // ---------------------------------------------------------------------------
 function startAgent(run, id, text) {
   const st = run.agents[id];
-  const prompts = buildPrompts(text);
+  const sel = runModels(run);
+  const targetModel = sel[id];
+  const prompts = buildPrompts(text, enabledMapOf(run), sel);
+  const meta = buildMeta(sel);
+  const mlabel = multLabel(id, models.describe(id, targetModel));
   st.startedAt = Date.now();
   st.status = 'running';
   st.phase = id === 'opencode' ? '启动 OpenCode…' : '启动中…';
   st.text = ''; st.tools = []; st.files = []; st.error = null;
+  st.meta = { ...st.meta, model: targetModel, modelName: meta[id].model.name, modelFree: meta[id].model.free, modelNote: mlabel };
   scheduleBroadcast(true);
-  log('agent start', run.id, id);
+  log('agent start', run.id, id, 'model=' + targetModel);
 
   const onEvent = (ev = {}) => {
     if (!ev || typeof ev !== 'object') return;
@@ -196,26 +214,33 @@ function startAgent(run, id, text) {
 
   let p;
   if (id === 'opencode') {
-    p = opencode.runOpenCode(prompts.opencode, { onEvent, timeoutMs: config.opencode.timeoutMs }).then((r) => {
+    p = opencode.runOpenCode(prompts.opencode, { onEvent, timeoutMs: config.opencode.timeoutMs, model: targetModel }).then((r) => {
       const cost = Number((r.meta && r.meta.cost) || 0);
-      st.meta = { ...st.meta, model: config.opencode.model, costUSD: cost, tokens: r.meta && r.meta.tokens };
-      st.costNote = '免费模型 · 本次费用 $' + cost.toFixed(4);
+      const used = (r.meta && r.meta.model) || targetModel;
+      const d = models.describe('opencode', used);
+      st.meta = { ...st.meta, model: used, costUSD: cost, tokens: r.meta && r.meta.tokens };
+      st.costNote = d.free
+        ? '免费模型 · 本次费用 $' + cost.toFixed(4)
+        : `模型「${d.name}」可能计费 · 本次报告费用 $${cost.toFixed(4)}（以 OpenCode 实际账单为准）`;
       return r.text;
     });
   } else if (id === 'doubao') {
-    p = doubao.run({ text, prompt: prompts.doubao, onEvent, timeoutMs: config.doubao.timeoutMs }).then((r) => {
+    p = doubao.run({ text, prompt: prompts.doubao, onEvent, timeoutMs: config.doubao.timeoutMs, model: targetModel }).then((r) => {
       st.meta = { ...st.meta, ...(r.meta || {}) };
-      st.costNote = '本次已真实调用豆包工作，消耗少量 AI 额度';
+      const used = st.meta.model || targetModel;
+      const d = models.describe('doubao', used);
+      st.costNote = `本次已真实调用豆包工作「${d.name}」（${multLabel('doubao', d)}），消耗少量 AI 额度`;
       return r.text;
     });
   } else {
-    p = workbuddy.run({ text, prompt: prompts.workbuddy, onEvent, timeoutMs: config.workbuddy.timeoutMs }).then((r) => {
+    p = workbuddy.run({ text, prompt: prompts.workbuddy, onEvent, timeoutMs: config.workbuddy.timeoutMs, model: targetModel }).then((r) => {
       st.meta = { ...st.meta, ...(r.meta || {}) };
       if (Array.isArray(r.files)) st.files = r.files;
-      const used = st.meta.model || '未知';
-      st.costNote = used === config.workbuddy.model
+      const used = st.meta.model || targetModel;
+      const d = models.describe('workbuddy', used);
+      st.costNote = d.free
         ? '使用免费模型 ' + used + '，不扣积分'
-        : '当前模型：' + used + '（非免费模型时按 WorkBuddy 规则扣积分）';
+        : `当前模型：${used}（${multLabel('workbuddy', d)}，按 WorkBuddy 规则扣积分）`;
       return r.text;
     });
   }
@@ -226,6 +251,7 @@ function startAgent(run, id, text) {
     st.status = 'done'; st.phase = '已完成'; st.endedAt = Date.now(); st.elapsedMs = st.endedAt - st.startedAt;
   }).catch((err) => {
     st.status = 'error'; st.phase = '执行失败'; st.error = errMsg(err);
+    if (err && err.notSent) st.costNote = '发送前已中止，本次未消耗 AI 额度';
     if (err && err.partialText && !st.text) st.text = err.partialText;
     st.endedAt = Date.now(); st.elapsedMs = st.startedAt ? st.endedAt - st.startedAt : 0;
     log('agent error', id, st.error);
@@ -249,18 +275,23 @@ function onRunProgress(run) {
 }
 
 async function synthesize(run) {
-  run.synthesis = { status: 'running', text: '', error: null, startedAt: Date.now(), elapsedMs: 0, endedAt: null };
+  const sel = runModels(run);
+  const model = sel.opencode;
+  run.synthesis = { status: 'running', text: '', error: null, startedAt: Date.now(), elapsedMs: 0, endedAt: null, model };
   persistRun();
   scheduleBroadcast(true);
-  log('synthesize start', run.id);
+  log('synthesize start', run.id, 'model=' + model);
   try {
-    const res = await opencode.runOpenCode(buildSynthesisPrompt(run), {
+    const res = await opencode.runOpenCode(buildSynthesisPrompt(run, sel), {
       timeoutMs: config.opencode.timeoutMs,
+      model,
       onEvent: (ev) => {
         if (ev && typeof ev.text === 'string') { run.synthesis.text = ev.text; scheduleBroadcast(false); }
       },
     });
     run.synthesis.text = res.text;
+    run.synthesis.model = (res.meta && res.meta.model) || model;
+    run.synthesis.costUSD = Number((res.meta && res.meta.cost) || 0);
     run.synthesis.status = 'done';
   } catch (e) {
     run.synthesis.status = 'error';
@@ -372,9 +403,32 @@ async function handle(req, res) {
 
   if (p === '/api/state' && req.method === 'GET') {
     return json(res, 200, {
-      run: currentRun, meta: AGENT_META, order: AGENT_ORDER,
+      run: currentRun, meta: buildMeta(), order: AGENT_ORDER, models: models.getState(),
       apps: await getAppsStatus(), server: { port: PORT, startedAt: SERVER_STARTED },
     });
+  }
+
+  if (p === '/api/models' && req.method === 'GET') {
+    return json(res, 200, { ...models.getState(), meta: buildMeta() });
+  }
+
+  if (p === '/api/models' && req.method === 'POST') {
+    let body;
+    try { body = await readBody(req); } catch (e) { return json(res, 400, { ok: false, error: errMsg(e) }); }
+    try {
+      const state = body && body.reset === true
+        ? models.resetAll()
+        : models.setSelection(body && body.agent, body && body.model);
+      log('models update', JSON.stringify({ reset: !!(body && body.reset === true), agent: body && body.agent, model: body && body.model }));
+      return json(res, 200, { ...state, meta: buildMeta() });
+    } catch (e) {
+      return json(res, e && e.status ? e.status : 400, { ok: false, error: errMsg(e) });
+    }
+  }
+
+  if (p === '/api/models/refresh' && req.method === 'POST') {
+    await models.refreshOpenCode(true);
+    return json(res, 200, { ...models.getState(), meta: buildMeta() });
   }
 
   if (p === '/api/apps' && req.method === 'GET') {
@@ -523,6 +577,8 @@ server.on('listening', () => {
   const runtime = { port: PORT, pid: process.pid, url: `http://127.0.0.1:${PORT}/`, startedAt: SERVER_STARTED, app: 'sanrenxing-hub' };
   try { fs.writeFileSync(RUNTIME_FILE, JSON.stringify(runtime, null, 1)); } catch {}
   log('listening on http://127.0.0.1:' + PORT + ' (pid ' + process.pid + ')');
+  // 启动时只读刷新一次 OpenCode 模型目录（执行 opencode-cli models，不触发推理）
+  models.refreshOpenCode().catch(() => {});
 });
 
 server.listen(config.server.basePort, '127.0.0.1');

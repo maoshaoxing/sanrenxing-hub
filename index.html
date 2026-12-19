@@ -14,10 +14,19 @@
         <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div>
         <div class="brand-text">
           <h1>三人行协同台</h1>
-          <p>一句话，三位 AI 并行开工 · 各展所长</p>
+          <p>一句话，三位 AI 组队并行开工 · 分工协作</p>
         </div>
       </div>
       <div class="topbar-actions">
+        <details class="status-menu model-menu" id="modelMenu">
+          <summary class="status-summary model-summary" id="modelSummary" aria-label="调整每位成员使用的大模型">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"></path><circle cx="16" cy="7" r="2"></circle><circle cx="8" cy="17" r="2"></circle></svg>
+            <span>模型设置</span>
+            <span class="model-count" id="modelCount" hidden></span>
+            <svg class="chev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </summary>
+          <div class="status-panel model-panel" id="modelPanel" aria-label="模型设置"></div>
+        </details>
         <details class="status-menu" id="statusMenu">
           <summary class="status-summary" id="statusSummary" aria-label="查看本机应用连接状态">
             <span class="dot off" id="appStatusDot"></span>
@@ -61,8 +70,8 @@
         <span class="composer-hint">取消勾选即不调用</span>
       </div>
       <details class="cost-help">
-        <summary>额度与费用说明</summary>
-        <p><b>豆包工作</b>每次勾选派发都会真实调用，并按官方规则消耗少量 AI 额度；<b>WorkBuddy</b> 默认切到免费模型 <code>hy4flash-free</code>，不扣积分（冷启动种子消息可能按默认模型计费）；<b>OpenCode</b> 使用免费模型，实测费用 $0，整合环节同样免费。取消勾选任一成员，就不会调用它，也不会消耗额度。</p>
+        <summary>额度、费用与团队协作说明</summary>
+        <p><b>团队协作</b>：每位成员都会收到同一份团队章程、本轮实际参与名册、自己的分工与交接格式，最后由 OpenCode 以团队整合者身份按实际完成的成员汇总——不会因此增加调用次数。<b>模型可调</b>：点右上角「模型设置」可为每位成员单独选择模型并随时恢复默认，保存后从下一次派发起生效（进行中的一轮按派发时的模型快照跑完）。<b>豆包工作</b>每次勾选派发都会按当前选定模型真实调用并消耗对应倍率（默认 DeepSeek V4.1 Flash 0.01x）的 AI 额度；若发送前模型切换失败会直接中止，不消耗额度。<b>WorkBuddy</b>默认切到免费模型 <code>hy4flash-free</code>，不扣积分（冷启动种子消息可能按默认模型计费），换用其他模型会按客户端倍率扣积分；<b>OpenCode</b>默认为免费模型 $0，选定可能计费的模型时以实际账单为准。取消勾选任一成员，就不会调用它，也不会消耗额度。</p>
       </details>
     </section>
 
@@ -83,12 +92,12 @@
             <span class="synth-icon" aria-hidden="true">✦</span>
             <div>
               <h2>最终整合</h2>
-              <p>由 OpenCode 汇总各成员结果，形成一份可直接使用的答复（免费）</p>
+              <p id="synthSubtitle">由 OpenCode 作为团队整合者汇总各成员结果，形成一份可直接使用的答复</p>
             </div>
           </div>
           <div class="synth-actions">
             <button id="synthCopyBtn" class="ghost-btn" type="button" hidden>复制</button>
-            <button id="synthBtn" class="synth-btn" type="button" disabled>让 OpenCode 整合结果（免费）</button>
+            <button id="synthBtn" class="synth-btn" type="button" disabled>让 OpenCode 整合结果</button>
           </div>
         </div>
         <div class="synth-body" id="synthBody"></div>

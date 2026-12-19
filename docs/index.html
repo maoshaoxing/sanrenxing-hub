@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>三人行协同台 · 一句话，三个 AI 同时帮你干完一件事</title>
-  <meta name="description" content="三人行协同台把 OpenCode、豆包工作、WorkBuddy 拉进同一张工作台：一句话需求，三位 AI 并行开工，最后由 OpenCode 免费整合成可直接使用的答复和文件。Windows 一键安装，免费开源。">
+  <meta name="description" content="三人行协同台把 OpenCode、豆包工作、WorkBuddy 拉进同一张工作台：一句话需求，三位 AI 按团队章程并行开工，每位成员可单独切换大模型，最后由 OpenCode 整合成可直接使用的答复和文件。Windows 一键安装，免费开源。">
   <meta property="og:type" content="website">
   <meta property="og:title" content="三人行协同台 · 一句话，三个 AI 同时开工">
-  <meta property="og:description" content="Windows 一键安装 · 免费开源 · 本地运行。只装一个 AI 应用也能开工，三个都装体验完整并行。">
+  <meta property="og:description" content="Windows 一键安装 · 免费开源 · 本地运行。每位成员可独立换模型并实时标注计费；只装一个 AI 应用也能开工，三个都装体验完整并行。">
   <meta property="og:image" content="./screenshot.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%231e1b4b'/%3E%3Ccircle cx='21' cy='34' r='7' fill='%23818cf8'/%3E%3Ccircle cx='32' cy='26' r='7' fill='%2360a5fa'/%3E%3Ccircle cx='43' cy='34' r='7' fill='%2334d399'/%3E%3C/svg%3E">
   <style>
@@ -145,7 +145,8 @@
     .step-num { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: #eef2ff; color: #4338ca; font-weight: 800; font-size: 13px; margin-bottom: 10px; }
     .step h3 { margin: 0 0 5px; font-size: 15.5px; }
     .step p { margin: 0; color: #5b6780; font-size: 13.2px; line-height: 1.75; }
-    .step code, .callout code, .faq code, .cost-note code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; background: #eef2f8; color: #33415c; padding: 1px 5px; border-radius: 5px; }
+    .step code, .callout code, .faq code, .cost-note code, .member code, .cost-card code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; background: #eef2f8; color: #33415c; padding: 1px 5px; border-radius: 5px; }
+    .cost-card small { display: inline-block; margin-top: 4px; color: var(--muted); font-size: 11.8px; line-height: 1.55; }
 
     /* 费用 */
     .cost-card { border-radius: 18px; background: rgba(255, 255, 255, .92); border: 1px solid var(--line); overflow: hidden; }
@@ -225,7 +226,7 @@
       <a href="#start">三步开始</a>
       <a href="#cost">费用透明</a>
       <a href="#faq">常见问题</a>
-      <a class="nav-cta" href="https://github.com/maoshaoxing/sanrenxing-hub/releases/download/v1.1.0/sanrenxing-hub-v1.1.0-win64-setup.exe">下载安装</a>
+      <a class="nav-cta" href="https://github.com/maoshaoxing/sanrenxing-hub/releases/download/v1.2.0/sanrenxing-hub-v1.2.0-win64-setup.exe">下载安装</a>
     </div>
   </div>
 </nav>
@@ -237,7 +238,7 @@
       <h1>一句话，<br><em>三个 AI</em> 同时帮你干完一件事</h1>
       <p class="lead">三人行协同台把 <b>OpenCode</b>、<b>豆包工作</b>、<b>WorkBuddy</b> 拉进同一张工作台：你只说一句需求，它们按分工并行开工，最后合成一份能直接采用的答复和可下载文件。</p>
       <div class="hero-actions">
-        <a class="btn btn-primary" href="https://github.com/maoshaoxing/sanrenxing-hub/releases/download/v1.1.0/sanrenxing-hub-v1.1.0-win64-setup.exe">
+        <a class="btn btn-primary" href="https://github.com/maoshaoxing/sanrenxing-hub/releases/download/v1.2.0/sanrenxing-hub-v1.2.0-win64-setup.exe">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M4 20h16"></path></svg>
           下载 Windows 一键安装版
         </a>
@@ -246,14 +247,15 @@
           去 GitHub 看看
         </a>
       </div>
-      <p class="hero-meta">v1.1.0 · Windows x64 · 约 30 MB · 已内置 Node.js，无需另装环境</p>
+      <p class="hero-meta">v1.2.0 · Windows x64 · 约 30 MB · 已内置 Node.js，无需另装环境</p>
       <div class="hero-extra">
-        <a href="https://github.com/maoshaoxing/sanrenxing-hub/releases/download/v1.1.0/sanrenxing-hub-v1.1.0-win64.zip">下载便携版 ZIP</a>
+        <a href="https://github.com/maoshaoxing/sanrenxing-hub/releases/download/v1.2.0/sanrenxing-hub-v1.2.0-win64.zip">下载便携版 ZIP</a>
         <a href="https://github.com/maoshaoxing/sanrenxing-hub/releases/latest" target="_blank" rel="noopener">查看所有版本</a>
         <a href="https://github.com/maoshaoxing/sanrenxing-hub#readme" target="_blank" rel="noopener">阅读完整说明</a>
       </div>
       <div class="hero-note">
         <span class="chip">✓ 取消勾选即不调用、不扣费</span>
+        <span class="chip">✓ 每位成员可单独换模型</span>
         <span class="chip">✓ 只监听本机 127.0.0.1</span>
         <span class="chip">✓ 只装一个 AI 应用也能用</span>
       </div>
@@ -296,25 +298,34 @@
           <div class="member-avatar mono">&lt;/&gt;</div>
           <div><h3>OpenCode</h3><p class="role">总控 · 规划 · 技术方案</p></div>
         </div>
-        <p>负责拆解需求、给出可执行的步骤与技术建议，并在最后把其他成员的结果汇总成一份结构清晰的最终答复。</p>
-        <span class="price-tag free">免费模型 · 实测费用 $0</span>
+        <p>负责拆解需求、给出可执行的步骤与技术建议，并在最后把其他成员的结果汇总成一份结构清晰的最终答复，按团队章程带头协作。</p>
+        <span class="price-tag free">默认免费模型 · 可自定义模型 ID</span>
       </article>
       <article class="member" style="--accent:#1677ff;--soft:#e8f3ff">
         <div class="member-top">
           <div class="member-avatar">豆</div>
           <div><h3>豆包工作</h3><p class="role">调研 · 资料 · 内容初稿</p></div>
         </div>
-        <p>通过官方桌面客户端整理资料、补充事实与要点，产出内容初稿或调研素材。每次勾选派发都会真实调用一次。</p>
-        <span class="price-tag paid">每次派发消耗少量 AI 额度</span>
+        <p>通过官方桌面客户端整理资料、补充事实与要点，产出内容初稿或调研素材。每次勾选派发都会真实调用一次，默认 <code>DeepSeek V4.1 Flash</code>（0.01x），可选 19 个模型。</p>
+        <span class="price-tag paid">每次派发消耗少量 AI 额度 · 按所选模型倍率</span>
       </article>
       <article class="member" style="--accent:#0f9d6b;--soft:#e7f8f1">
         <div class="member-top">
           <div class="member-avatar">WB</div>
           <div><h3>WorkBuddy</h3><p class="role">办公交付 · 文件执行</p></div>
         </div>
-        <p>把需求落成真实文件：文档、清单、表格、PPT 大纲等，保存到本机 WorkBuddy 任务目录，在卡片里可直接打开或定位。</p>
-        <span class="price-tag free">默认免费模型 hy4flash-free</span>
+        <p>把需求落成真实文件：文档、清单、表格、PPT 大纲等，保存到本机 WorkBuddy 任务目录，在卡片里可直接打开或定位。默认 <code>hy4flash-free</code>，可选内置 21 个模型。</p>
+        <span class="price-tag free">默认免费模型 · 不扣积分</span>
       </article>
+    </div>
+
+    <div class="callout" style="margin-top:16px">
+      <div class="callout-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M4 12h16M4 17h7"></path><circle cx="17" cy="7" r="2"></circle><circle cx="14" cy="17" r="2"></circle></svg></div>
+      <div>
+        <h3>v1.2 新功能：每位成员都能换模型，并像团队一样协作</h3>
+        <p><b>模型可调</b>：顶栏「模型设置」可为 OpenCode、豆包工作、WorkBuddy 分别选择大模型。OpenCode 支持内置免费模型、只读刷新 CLI 目录与自定义 <code>provider/model</code> ID；豆包工作与 WorkBuddy 使用实测可用的完整目录，每个选项都实时标注免费 / 消耗额度倍率 / 扣积分倍率 / 可能计费。设置保存在本机数据目录 <code>model-settings.json</code>，可单独或一键恢复默认；改动从下一次派发起生效，当前结果卡片与整合区按派发时的模型快照展示。发送前会校验并切换模型，目标不可用会直接中止且不会发出请求。</p>
+        <p style="margin-top:8px"><b>团队意识</b>：三位成员收到同一份团队章程、本轮实际启用名册、各自分工与「交接给团队整合」要求；整合提示词按本轮实际完成的成员动态生成板块、来源与文件说明，未参与的成员和文件不会被编造。切换模型与团队协作都不会增加任何 AI 调用次数。</p>
+      </div>
     </div>
   </div>
 </section>
@@ -330,7 +341,7 @@
       <article class="step">
         <div class="step-num">1</div>
         <h3>双击安装包</h3>
-        <p>下载 <b>sanrenxing-hub-v1.1.0-win64-setup.exe</b> 并双击安装。默认装到当前用户目录，不需要管理员权限，也不需要另装 Node.js；桌面上会出现「三人行协同台」。</p>
+        <p>下载 <b>sanrenxing-hub-v1.2.0-win64-setup.exe</b> 并双击安装。默认装到当前用户目录，不需要管理员权限，也不需要另装 Node.js；桌面上会出现「三人行协同台」。</p>
       </article>
       <article class="step">
         <div class="step-num">2</div>
@@ -340,7 +351,7 @@
       <article class="step">
         <div class="step-num">3</div>
         <h3>说一句话，等结果</h3>
-        <p>在输入框写清人数、预算、时间或交付格式，按 <b>Enter</b> 开工。成员完成后点「让 OpenCode 整合结果」，可一键复制最终答复，或直接打开成员产出的真实文件。</p>
+        <p>在输入框写清人数、预算、时间或交付格式，按 <b>Enter</b> 开工。需要换模型时点顶栏「模型设置」；成员完成后点「让 OpenCode 整合结果（免费 / 可能计费随本轮模型快照标注）」，可一键复制最终答复，或直接打开成员产出的真实文件。</p>
       </article>
     </div>
 
@@ -371,20 +382,20 @@
             <tr>
               <td>OpenCode</td>
               <td>总控规划、技术方案、最终整合</td>
-              <td>调用 OpenCode 桌面版自带 CLI，使用免费模型</td>
-              <td><span class="price-tag free">免费 · 实测 $0</span></td>
+              <td>调用 OpenCode 桌面版自带 CLI，默认免费模型；可在「模型设置」换其他免费模型或自定义 <code>provider/model</code></td>
+              <td><span class="price-tag free">默认免费 · 实测 $0</span><br><small>自定义非免费标「可能计费」</small></td>
             </tr>
             <tr>
               <td>豆包工作</td>
               <td>资料调研、内容初稿</td>
-              <td>驱动本机已登录的豆包工作桌面客户端，新建任务、输入并抓取真实回复</td>
-              <td><span class="price-tag paid">每次派发消耗少量 AI 额度</span></td>
+              <td>驱动本机已登录的豆包工作桌面客户端：发送前校验并切换模型，新建任务、输入并抓取真实回复</td>
+              <td><span class="price-tag paid">每次派发消耗 AI 额度</span><br><small>默认 0.01x，可选 19 个模型（0.01x–1.48x）</small></td>
             </tr>
             <tr>
               <td>WorkBuddy</td>
               <td>办公交付、生成真实文件</td>
-              <td>通过本地网关执行任务；正式任务开始前切到免费模型 <code>hy4flash-free</code>，并从界面收集新建或修改的文件</td>
-              <td><span class="price-tag free">默认免费模型 · 不扣积分</span></td>
+              <td>通过本地网关执行任务；发送前校验并切到默认免费模型 <code>hy4flash-free</code>，可选内置 21 个模型，并从界面收集新建或修改的文件</td>
+              <td><span class="price-tag free">默认免费 · 不扣积分</span><br><small>其他模型按倍率扣积分</small></td>
             </tr>
           </tbody>
         </table>
@@ -392,7 +403,7 @@
     </div>
     <div class="cost-note">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"></circle><path d="M12 11v5.5"></path><path d="M12 7.6v.2"></path></svg>
-      <div>豆包工作没有绕过额度或刷取的做法：额度不足、未登录或限流时，错误会直接显示在对应卡片上。若 WorkBuddy 当时没有活跃任务，协同台可能先在界面发一条极短的种子消息（「开始工作」）来新建任务，这条消息发生在切换免费模型之前，可能按 WorkBuddy 当时的默认模型计费。最终额度与积分以各官方账户账单为准。</div>
+      <div>豆包工作没有绕过额度或刷取的做法：额度不足、未登录或限流时，错误会直接显示在对应卡片上。在「模型设置」里改选豆包工作或 WorkBuddy 的其他模型后，会按对应倍率消耗额度或扣积分；模型不可用或切换失败会在发送前中止，不会发出请求。若 WorkBuddy 当时没有活跃任务，协同台可能先在界面发一条极短的种子消息（「开始工作」）来新建任务，这条消息发生在切换模型之前，可能按 WorkBuddy 当时的默认模型计费。界面上的免费 / 倍率标注仅供参考，最终额度与积分以各官方账户账单为准。</div>
     </div>
   </div>
 </section>
@@ -407,6 +418,10 @@
       <details open>
         <summary>必须同时安装三个 AI 应用吗？</summary>
         <p>不用。至少安装并登录其中一个就能开工：只装 OpenCode 可以做规划与整合；只装 WorkBuddy 可以产出办公文件；只装豆包工作可以做调研初稿（整合功能需要 OpenCode）。三个都装则体验完整三人并行。协同台会自动识别未安装的应用并取消勾选，不会空调用。</p>
+      </details>
+      <details>
+        <summary>可以给每个成员换模型吗？会额外扣费吗？</summary>
+        <p>可以。顶栏「模型设置」可为 OpenCode、豆包工作、WorkBuddy 分别选择大模型，每个选项都标注免费 / 消耗额度倍率 / 扣积分倍率 / 可能计费；选择、保存、恢复默认和只读刷新目录都不会调用 AI，也不增加派发次数。改选后从下一次派发起生效，当前结果按派发时的模型快照展示；实际扣费按所选模型倍率与各官方账户账单为准。</p>
       </details>
       <details>
         <summary>为什么打开时提示某个应用「需重启」？</summary>
