@@ -53,7 +53,7 @@
 
 ### 方式 A：一键安装包（推荐）
 
-1. 打开 [下载页](https://maoshaoxing.github.io/sanrenxing-hub/) 或 [Releases](https://github.com/maoshaoxing/sanrenxing-hub/releases/latest)，下载 `sanrenxing-hub-v1.2.0-win64-setup.exe`（约 30 MB，已内置 Node.js）。
+1. 打开 [下载页](https://maoshaoxing.github.io/sanrenxing-hub/) 或 [Releases](https://github.com/maoshaoxing/sanrenxing-hub/releases/latest)，下载 `sanrenxing-hub-v1.2.0-win64-setup.exe`（约 31 MB，已内置 Node.js）。
 2. 双击安装包，按中文安装向导完成安装；默认装到当前用户目录 `%LOCALAPPDATA%\Programs\SanRenXingHub`，**不需要管理员权限，不需要另装 Node.js**。
 3. 安装程序会创建桌面与开始菜单快捷方式「三人行协同台」（桌面图标可在向导中取消）；安装完成后可直接勾选启动。
 4. 以后双击桌面「三人行协同台」即可打开；重复双击会聚焦已经打开的窗口。
@@ -63,7 +63,7 @@
 
 ### 方式 B：便携版 ZIP（免安装）
 
-1. 前往 Releases 下载 `sanrenxing-hub-v1.2.0-win64.zip`（约 34 MB）。
+1. 前往 Releases 下载 `sanrenxing-hub-v1.2.0-win64.zip`（约 35 MB）。
 2. 解压到任意目录（**不要在压缩包里直接运行**）。便携版已内置 `runtime\node.exe`，无需另装 Node.js。
 3. 双击 **`install.cmd`**，在桌面和开始菜单创建快捷方式「三人行协同台」。
 4. 双击桌面 **三人行协同台** 即可打开；也可以直接双击目录里的 `start.vbs`。不想用了可双击 `uninstall.cmd` 移除快捷方式，再手动删除程序目录。
